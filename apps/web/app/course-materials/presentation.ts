@@ -25,7 +25,6 @@ export type CatalogCourseMaterial = Omit<
 > & {
   courseMaterialType: CourseMaterialType | string
   universityName?: string
-  thumbnailPath?: string | null
 }
 
 export function hasActiveCatalogFilters(

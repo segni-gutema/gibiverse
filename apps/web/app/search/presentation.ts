@@ -17,7 +17,6 @@ export type SearchResultCourseMaterial = Omit<
 > & {
   courseMaterialType: CourseMaterialType | string
   universityName?: string
-  thumbnailPath?: string | null
 }
 
 export type SearchResultQuestion = QuestionSummary & {
