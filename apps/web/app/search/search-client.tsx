@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -1110,21 +1109,11 @@ function CourseMaterialGrid({
               className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-all hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               data-testid={`search-course-material-card-${item.id}`}
             >
-              {/* Thumbnail / Icon area matching /course-materials */}
+              {/* Icon area matching /course-materials */}
               <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-muted/50">
-                {item.thumbnailPath ? (
-                  <Image
-                    src={`/api/course-materials/${item.id}/thumbnail`}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
-                    <CourseMaterialTypeIcon courseMaterialType={materialType} />
-                  </div>
-                )}
+                <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
+                  <CourseMaterialTypeIcon courseMaterialType={materialType} />
+                </div>
               </div>
 
               {/* Content matching /course-materials */}

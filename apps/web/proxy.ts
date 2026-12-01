@@ -2,12 +2,7 @@ import { NextResponse } from "next/server.js"
 import type { NextRequest } from "next/server.js"
 
 // Routes that require authentication
-const protectedPrefixes = [
-  "/course-materials/upload",
-  "/questions/ask",
-  "/qa/ask",
-  "/settings",
-]
+const protectedPrefixes = ["/course-materials/upload", "/questions/ask"]
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl

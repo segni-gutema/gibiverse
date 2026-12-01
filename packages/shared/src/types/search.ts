@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { courseMaterialTypeSchema } from "./course-material.js"
-import { questionSortSchema } from "./qa.js"
+import { courseMaterialTypeSchema } from "./course-material"
+import { questionSortSchema } from "./qa"
 
 /**
  * Supported search domains across Gibiverse.

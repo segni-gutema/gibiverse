@@ -2,16 +2,12 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   filterCourses,
-  filterPrototypeCourses,
   filterCourseMaterialsByType,
   getCourseDetailsEmptyState,
   getAvailableDepartments,
   isDepartmentCompatibleWithUniversity,
   formatMaterialsCount,
   formatQuestionsCount,
-  PROTOTYPE_COURSES,
-  PROTOTYPE_UNIVERSITIES,
-  PROTOTYPE_DEPARTMENTS,
   type CourseSummary,
   type ScopedMaterialItem,
   type Department,
@@ -25,56 +21,56 @@ const SAMPLE_DEPARTMENTS: Department[] = [
   { id: "d-se", name: "Software Engineering", universityId: "u-astu" },
 ]
 
-test("filterPrototypeCourses filters by universityId", () => {
-  const result = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses filters by universityId", () => {
+  const result = filterCourses(SAMPLE_COURSES, {
     universityId: "u-astu",
   })
   assert.equal(result.length, 1)
   assert.equal(result[0]?.code, "SE301")
 })
 
-test("filterPrototypeCourses returns all courses when universityId is empty or all", () => {
-  const resultAll = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses returns all courses when universityId is empty or all", () => {
+  const resultAll = filterCourses(SAMPLE_COURSES, {
     universityId: "__all__",
   })
   assert.equal(resultAll.length, SAMPLE_COURSES.length)
 
-  const resultNull = filterPrototypeCourses(SAMPLE_COURSES, {
+  const resultNull = filterCourses(SAMPLE_COURSES, {
     universityId: null,
   })
   assert.equal(resultNull.length, SAMPLE_COURSES.length)
 })
 
-test("filterPrototypeCourses filters by departmentId", () => {
-  const result = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses filters by departmentId", () => {
+  const result = filterCourses(SAMPLE_COURSES, {
     departmentId: "d-math",
   })
   assert.equal(result.length, 1)
   assert.equal(result[0]?.code, "MATH101")
 })
 
-test("filterPrototypeCourses filters case-insensitively by search query in code or name", () => {
-  const byCode = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses filters case-insensitively by search query in code or name", () => {
+  const byCode = filterCourses(SAMPLE_COURSES, {
     searchQuery: "cs2",
   })
   assert.equal(byCode.length, 1)
   assert.equal(byCode[0]?.code, "CS201")
 
-  const byName = filterPrototypeCourses(SAMPLE_COURSES, {
+  const byName = filterCourses(SAMPLE_COURSES, {
     searchQuery: "structures",
   })
   assert.equal(byName.length, 1)
   assert.equal(byName[0]?.code, "CS201")
 
-  const trimmed = filterPrototypeCourses(SAMPLE_COURSES, {
+  const trimmed = filterCourses(SAMPLE_COURSES, {
     searchQuery: "  calculus  ",
   })
   assert.equal(trimmed.length, 1)
   assert.equal(trimmed[0]?.code, "MATH101")
 })
 
-test("filterPrototypeCourses sorts by code-asc", () => {
-  const result = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses sorts by code-asc", () => {
+  const result = filterCourses(SAMPLE_COURSES, {
     sortBy: "code-asc",
   })
   assert.deepEqual(
@@ -83,8 +79,8 @@ test("filterPrototypeCourses sorts by code-asc", () => {
   )
 })
 
-test("filterPrototypeCourses sorts by materials-desc", () => {
-  const result = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses sorts by materials-desc", () => {
+  const result = filterCourses(SAMPLE_COURSES, {
     sortBy: "materials-desc",
   })
   assert.deepEqual(
@@ -93,8 +89,8 @@ test("filterPrototypeCourses sorts by materials-desc", () => {
   )
 })
 
-test("filterPrototypeCourses sorts by qa-desc", () => {
-  const result = filterPrototypeCourses(SAMPLE_COURSES, {
+test("filterCourses sorts by qa-desc", () => {
+  const result = filterCourses(SAMPLE_COURSES, {
     sortBy: "qa-desc",
   })
   assert.deepEqual(
@@ -168,40 +164,6 @@ test("formatQuestionsCount produces correct labels and zero flag for edge cases"
     count: 8,
     isZero: false,
   })
-})
-
-test("PROTOTYPE_COURSES dataset covers realistic data and all required edge cases", () => {
-  assert.ok(PROTOTYPE_COURSES.length >= 6, "Has sufficient course mock items")
-  assert.ok(PROTOTYPE_UNIVERSITIES.length >= 2, "Has multiple universities")
-  assert.ok(PROTOTYPE_DEPARTMENTS.length >= 4, "Has multiple departments")
-
-  // Edge cases verification:
-  const hasZeroMaterials = PROTOTYPE_COURSES.some(
-    (c) => c.materialsCount === 0 && c.questionsCount > 0
-  )
-  const hasZeroQuestions = PROTOTYPE_COURSES.some(
-    (c) => c.questionsCount === 0 && c.materialsCount > 0
-  )
-  const hasZeroBoth = PROTOTYPE_COURSES.some(
-    (c) => c.materialsCount === 0 && c.questionsCount === 0
-  )
-  const hasHighActivity = PROTOTYPE_COURSES.some(
-    (c) => c.materialsCount >= 10 && c.questionsCount >= 10
-  )
-
-  assert.ok(hasZeroMaterials, "Mock data has course with 0 materials")
-  assert.ok(hasZeroQuestions, "Mock data has course with 0 Q&As")
-  assert.ok(hasZeroBoth, "Mock data has course with 0 materials and 0 Q&As")
-  assert.ok(hasHighActivity, "Mock data has course with high activity")
-
-  // Details verification:
-  const withDetails = PROTOTYPE_COURSES.filter(
-    (c) => (c.materials?.length ?? 0) > 0 && (c.questions?.length ?? 0) > 0
-  )
-  assert.ok(
-    withDetails.length > 0,
-    "Mock data has courses with detailed materials and questions for preview tabs"
-  )
 })
 
 test("filterCourses processes live CourseSummary catalog with cascading filters, sort, and search", () => {

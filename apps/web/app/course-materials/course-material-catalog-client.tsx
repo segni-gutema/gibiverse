@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
@@ -139,25 +138,15 @@ export function CourseMaterialCatalogClient({
                   className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-all hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   data-testid={`course-material-card-${material.id}`}
                 >
-                  {/* Thumbnail */}
+                  {/* Icon */}
                   <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-muted/50">
-                    {material.thumbnailPath ? (
-                      <Image
-                        src={`/api/course-materials/${material.id}/thumbnail`}
-                        alt=""
-                        fill
-                        unoptimized
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
+                      <CourseMaterialTypeIcon
+                        courseMaterialType={
+                          material.courseMaterialType ?? "other"
+                        }
                       />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
-                        <CourseMaterialTypeIcon
-                          courseMaterialType={
-                            material.courseMaterialType ?? "other"
-                          }
-                        />
-                      </div>
-                    )}
+                    </div>
                   </div>
 
                   {/* Content: Title, University + Course Code, Type (left) + Date (right) */}
