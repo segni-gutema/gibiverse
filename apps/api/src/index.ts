@@ -1,11 +1,12 @@
 import dns from "node:dns"
 import { serve } from "@hono/node-server"
 import { app } from "./app.js"
+import { env } from "./lib/env.js"
 
 // Prioritize IPv4 to avoid ETIMEDOUT errors on networks with unreachable IPv6 routes
 dns.setDefaultResultOrder("ipv4first")
 
-const port = Number(process.env.PORT) || 8787
+const port = env.port
 
 serve(
   {

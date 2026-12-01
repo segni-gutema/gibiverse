@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm"
 import db from "../src/db/index.js"
 import { university, department, course } from "../src/db/schema/academic.js"
 import { user as studentTable } from "../src/db/schema/auth.js"
-import { question } from "../src/db/schema/question.js"
+import { question, answer } from "../src/db/schema/question.js"
 import { vote } from "../src/db/schema/vote.js"
 import { createQa } from "../src/modules/qa/index.js"
 
@@ -286,4 +286,67 @@ test("accept forbids non-author and can toggle Accepted Answer off", async () =>
   assert.equal(unmarked.ok, true)
   if (!unmarked.ok) return
   assert.equal(unmarked.data.acceptedAnswerId, null)
+})
+
+test("answer rolls back Answer insert if answerCount increment fails", async () => {
+  const asked = await qa.ask({
+    student: author,
+    title: "Atomic answer",
+    body: "Should roll back on update failure",
+    courseId,
+  })
+  assert.equal(asked.ok, true)
+  if (!asked.ok) return
+  createdQuestionIds.push(asked.data.id)
+
+  const failingUpdate = () => {
+    throw new Error("Simulated answerCount update failure")
+  }
+
+  const failingDb = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop === "update") {
+        return failingUpdate
+      }
+      if (prop === "transaction") {
+        return (cb: (tx: unknown) => Promise<unknown>) =>
+          target.transaction(async (tx) => {
+            const wrappedTx = new Proxy(tx, {
+              get(txTarget, txProp, txReceiver) {
+                if (txProp === "update") {
+                  return failingUpdate
+                }
+                return Reflect.get(txTarget, txProp, txReceiver)
+              },
+            })
+            return cb(wrappedTx)
+          })
+      }
+      return Reflect.get(target, prop, receiver)
+    },
+  }) as typeof db
+
+  const failingQa = createQa({ db: failingDb })
+
+  await assert.rejects(
+    () =>
+      failingQa.answer({
+        student: respondent,
+        questionId: asked.data.id,
+        body: "Should not persist",
+      }),
+    /Simulated answerCount update failure/
+  )
+
+  const persistedAnswers = await db
+    .select({ id: answer.id })
+    .from(answer)
+    .where(eq(answer.questionId, asked.data.id))
+  assert.equal(persistedAnswers.length, 0)
+
+  const [qRow] = await db
+    .select({ answerCount: question.answerCount })
+    .from(question)
+    .where(eq(question.id, asked.data.id))
+  assert.equal(qRow?.answerCount, 0)
 })

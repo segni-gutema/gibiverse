@@ -1,5 +1,7 @@
 import { Hono } from "hono"
+import { HTTPException } from "hono/http-exception"
 import { auth } from "./lib/auth.js"
+import { env } from "./lib/env.js"
 import { requireAuth, optionalAuth } from "./middleware/auth.js"
 import db from "./db/index.js"
 import { createAcademic } from "./modules/academic/index.js"
@@ -26,6 +28,15 @@ const overview = createOverview({ db })
 
 export const app = new Hono()
 
+app.onError((err, c) => {
+  if (err instanceof HTTPException) {
+    return c.json({ error: err.message }, err.status)
+  }
+
+  console.error("Unhandled API error:", err)
+  return c.json({ error: "Internal server error" }, 500)
+})
+
 // Mount Better Auth router
 app.on(["POST", "GET"], "/api/auth/*", (c) => {
   return auth.handler(c.req.raw)
@@ -51,7 +62,7 @@ app.get("/", (c) => {
 })
 
 // Non-production test fixture endpoints
-if (process.env.NODE_ENV !== "production") {
+if (!env.isProduction) {
   // Protected mutation endpoint using requireAuth
   app.post("/api/test-protected", requireAuth, (c) => {
     const user = c.get("user")

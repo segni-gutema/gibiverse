@@ -1,0 +1,183 @@
+import "dotenv/config"
+import { z } from "zod"
+
+const TEST_FALLBACK_AUTH_SECRET = "ci-test-secret-32-bytes-long-pad"
+const TEST_FALLBACK_GOOGLE_CLIENT_ID = "ci-test-google-client-id"
+const TEST_FALLBACK_GOOGLE_CLIENT_SECRET = "ci-test-google-client-secret"
+const DEFAULT_DATABASE_URL =
+  "postgresql://postgres:test@localhost:5432/gibiverse"
+const DEFAULT_TRUSTED_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:8787",
+]
+
+const rawEnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .optional()
+    .default("development"),
+  PORT: z.coerce.number().int().positive().optional().default(8787),
+  DATABASE_URL: z.string().min(1).optional(),
+  PGHOST: z.string().min(1).optional(),
+  PGPORT: z.coerce.number().int().positive().optional().default(5432),
+  PGUSER: z.string().min(1).optional().default("postgres"),
+  PGPASSWORD: z.string().min(1).optional().default("test"),
+  PGDATABASE: z.string().min(1).optional().default("gibiverse"),
+  BETTER_AUTH_SECRET: z.string().min(1).optional(),
+  BETTER_AUTH_URL: z
+    .string()
+    .min(1)
+    .optional()
+    .default("http://localhost:3000"),
+  BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  STORAGE_PROVIDER: z.enum(["local", "s3"]).optional().default("local"),
+  STORAGE_LOCAL_PATH: z.string().min(1).optional().default("./uploads"),
+})
+
+export type ApiEnv = {
+  nodeEnv: "development" | "test" | "production"
+  isProduction: boolean
+  port: number
+  databaseUrl: string | undefined
+  pg: {
+    host: string
+    port: number
+    user: string
+    password: string
+    database: string
+  }
+  betterAuth: {
+    secret: string
+    url: string
+    trustedOrigins: string[]
+  }
+  google: {
+    clientId: string
+    clientSecret: string
+  }
+  storage: {
+    provider: "local" | "s3"
+    localPath: string
+  }
+}
+
+function emptyToUndefined(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+function resolveSecret(
+  name: string,
+  value: string | undefined,
+  fallback: string,
+  isProduction: boolean
+): string {
+  if (!isProduction) {
+    return value ?? fallback
+  }
+  if (!value || value === fallback) {
+    throw new Error(
+      `${name} must be set to a non-test value when NODE_ENV=production`
+    )
+  }
+  return value
+}
+
+/**
+ * Parses and validates API environment variables.
+ * Rejects missing or test-fallback secrets when NODE_ENV === "production".
+ */
+export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
+  const normalized = {
+    NODE_ENV: emptyToUndefined(source.NODE_ENV),
+    PORT: emptyToUndefined(source.PORT),
+    DATABASE_URL: emptyToUndefined(source.DATABASE_URL),
+    PGHOST: emptyToUndefined(source.PGHOST),
+    PGPORT: emptyToUndefined(source.PGPORT),
+    PGUSER: emptyToUndefined(source.PGUSER),
+    PGPASSWORD: emptyToUndefined(source.PGPASSWORD),
+    PGDATABASE: emptyToUndefined(source.PGDATABASE),
+    BETTER_AUTH_SECRET: emptyToUndefined(source.BETTER_AUTH_SECRET),
+    BETTER_AUTH_URL: emptyToUndefined(source.BETTER_AUTH_URL),
+    BETTER_AUTH_TRUSTED_ORIGINS: emptyToUndefined(
+      source.BETTER_AUTH_TRUSTED_ORIGINS
+    ),
+    GOOGLE_CLIENT_ID: emptyToUndefined(source.GOOGLE_CLIENT_ID),
+    GOOGLE_CLIENT_SECRET: emptyToUndefined(source.GOOGLE_CLIENT_SECRET),
+    STORAGE_PROVIDER: emptyToUndefined(source.STORAGE_PROVIDER),
+    STORAGE_LOCAL_PATH: emptyToUndefined(source.STORAGE_LOCAL_PATH),
+  }
+
+  const parsed = rawEnvSchema.parse(normalized)
+  const isProduction = parsed.NODE_ENV === "production"
+
+  if (isProduction && !parsed.DATABASE_URL && !normalized.PGHOST) {
+    throw new Error(
+      "DATABASE_URL (or PGHOST) must be set when NODE_ENV=production"
+    )
+  }
+
+  const secret = resolveSecret(
+    "BETTER_AUTH_SECRET",
+    parsed.BETTER_AUTH_SECRET,
+    TEST_FALLBACK_AUTH_SECRET,
+    isProduction
+  )
+
+  const googleClientId = resolveSecret(
+    "GOOGLE_CLIENT_ID",
+    parsed.GOOGLE_CLIENT_ID,
+    TEST_FALLBACK_GOOGLE_CLIENT_ID,
+    isProduction
+  )
+
+  const googleClientSecret = resolveSecret(
+    "GOOGLE_CLIENT_SECRET",
+    parsed.GOOGLE_CLIENT_SECRET,
+    TEST_FALLBACK_GOOGLE_CLIENT_SECRET,
+    isProduction
+  )
+
+  const trustedOrigins = parsed.BETTER_AUTH_TRUSTED_ORIGINS
+    ? parsed.BETTER_AUTH_TRUSTED_ORIGINS.split(",")
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0)
+    : DEFAULT_TRUSTED_ORIGINS
+
+  const databaseUrl =
+    parsed.DATABASE_URL ??
+    (normalized.PGHOST ? undefined : DEFAULT_DATABASE_URL)
+
+  return {
+    nodeEnv: parsed.NODE_ENV,
+    isProduction,
+    port: parsed.PORT,
+    databaseUrl,
+    pg: {
+      host: parsed.PGHOST ?? "localhost",
+      port: parsed.PGPORT,
+      user: parsed.PGUSER,
+      password: parsed.PGPASSWORD,
+      database: parsed.PGDATABASE,
+    },
+    betterAuth: {
+      secret,
+      url: parsed.BETTER_AUTH_URL,
+      trustedOrigins,
+    },
+    google: {
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
+    },
+    storage: {
+      provider: parsed.STORAGE_PROVIDER,
+      localPath: parsed.STORAGE_LOCAL_PATH,
+    },
+  }
+}
+
+export const env: ApiEnv = parseEnv()

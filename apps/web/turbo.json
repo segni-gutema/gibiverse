@@ -2,7 +2,11 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": ["NEXT_PUBLIC_APP_URL"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    },
+    "dev": {
+      "passThroughEnv": ["NEXT_PUBLIC_APP_URL"]
     }
   }
 }

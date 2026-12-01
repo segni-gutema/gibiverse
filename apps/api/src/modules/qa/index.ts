@@ -221,46 +221,49 @@ export function createQa(deps: { db: Db }) {
   }
 
   async function postAnswer(input: PostAnswerInput) {
-    const [existingQuestion] = await db
-      .select({ id: question.id })
-      .from(question)
-      .where(eq(question.id, input.questionId))
-      .limit(1)
-
-    if (!existingQuestion) {
-      return err("not_found", "Question not found")
-    }
-
     const body = input.body?.trim()
-    if (!body) {
-      return err("validation", "Answer body is required")
-    }
 
-    const id = randomUUID()
-    const [createdAnswer] = await db
-      .insert(answer)
-      .values({
-        id,
-        body,
-        questionId: input.questionId,
-        userId: input.student.id,
+    return await db.transaction(async (tx) => {
+      const [existingQuestion] = await tx
+        .select({ id: question.id })
+        .from(question)
+        .where(eq(question.id, input.questionId))
+        .for("update")
+
+      if (!existingQuestion) {
+        return err("not_found", "Question not found")
+      }
+
+      if (!body) {
+        return err("validation", "Answer body is required")
+      }
+
+      const id = randomUUID()
+      const [createdAnswer] = await tx
+        .insert(answer)
+        .values({
+          id,
+          body,
+          questionId: input.questionId,
+          userId: input.student.id,
+        })
+        .returning()
+
+      if (!createdAnswer) {
+        return err("validation", "Failed to create answer")
+      }
+
+      await tx
+        .update(question)
+        .set({ answerCount: sql`${question.answerCount} + 1` })
+        .where(eq(question.id, input.questionId))
+
+      return ok({
+        ...createdAnswer,
+        studentId: input.student.id,
+        studentName: input.student.name,
+        isAccepted: false,
       })
-      .returning()
-
-    if (!createdAnswer) {
-      return err("validation", "Failed to create answer")
-    }
-
-    await db
-      .update(question)
-      .set({ answerCount: sql`${question.answerCount} + 1` })
-      .where(eq(question.id, input.questionId))
-
-    return ok({
-      ...createdAnswer,
-      studentId: input.student.id,
-      studentName: input.student.name,
-      isAccepted: false,
     })
   }
 
