@@ -3,7 +3,7 @@ import type { NextConfig } from "next"
 const API_URL = process.env.API_URL || "http://localhost:8787"
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@gibiverse/ui"],
+  transpilePackages: ["@gibiverse/ui", "@gibiverse/shared"],
   experimental: {
     agentUpgrade: "security",
   },

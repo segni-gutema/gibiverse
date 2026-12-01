@@ -6,8 +6,8 @@ import {
   MAX_FILE_SIZE_MB,
   ACADEMIC_PERIOD_REGEX,
   courseMaterialTypeSchema,
-} from "../types/course-material.js"
-import { formatBytes } from "../utils/course-material.js"
+} from "../types/course-material"
+import { formatBytes } from "../utils/course-material"
 
 export const academicPeriodSchema = z
   .string()

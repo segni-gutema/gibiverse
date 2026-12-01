@@ -10,7 +10,6 @@
     },
     "lint": {},
     "test": {
-      "dependsOn": ["@gibiverse/shared#build"],
       "env": [
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

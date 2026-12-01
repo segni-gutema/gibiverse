@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { CourseMaterialType } from "./course-material.js"
+import type { CourseMaterialType } from "./course-material"
 
 export type University = {
   id: string

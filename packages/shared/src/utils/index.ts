@@ -8,5 +8,5 @@ export function formatAcademicPeriod(period: string): string {
     .replace(/\bsummer\b/i, "Summer")
 }
 
-export * from "./vote.js"
-export * from "./course-material.js"
+export * from "./vote"
+export * from "./course-material"

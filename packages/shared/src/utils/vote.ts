@@ -1,4 +1,4 @@
-import type { CurrentVote, VoteValue } from "../types/index.js"
+import type { CurrentVote, VoteValue } from "../types/index"
 
 export type VoteTransition = {
   nextVote: CurrentVote
