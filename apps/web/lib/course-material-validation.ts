@@ -1,11 +1,4 @@
-import type { CourseMaterialType, Semester } from "@gibiverse/shared/types"
-import {
-  MAX_FILE_SIZE_BYTES,
-  MAX_FILE_SIZE_MB,
-  ALLOWED_EXTENSIONS,
-  ALLOWED_MIME_TYPES,
-} from "@gibiverse/shared/types"
-import { formatBytes } from "@gibiverse/shared/utils"
+import type { CourseMaterialType } from "@gibiverse/shared/types"
 import {
   validateFile as coreValidateFile,
   type FileLike,
@@ -15,18 +8,6 @@ import {
   resolveFormatLabel,
   type CourseMaterialPreviewType,
 } from "../app/course-materials/presentation"
-
-export {
-  MAX_FILE_SIZE_BYTES,
-  MAX_FILE_SIZE_MB,
-  ALLOWED_EXTENSIONS,
-  ALLOWED_MIME_TYPES,
-  formatBytes,
-  type CourseMaterialType,
-  type Semester,
-  type FileLike,
-  type CourseMaterialPreviewType,
-}
 
 export interface FileValidationResult {
   valid: boolean

@@ -31,8 +31,8 @@ export default async function CourseMaterialDetailPage({
         param: { id },
       })
       .catch(() => null),
-    client.api.courses.$get().catch(() => null),
-    client.api.departments.$get().catch(() => null),
+    client.api.courses.$get({ query: {} }).catch(() => null),
+    client.api.departments.$get({ query: {} }).catch(() => null),
     client.api.universities.$get().catch(() => null),
   ])
 

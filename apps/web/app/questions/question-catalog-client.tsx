@@ -60,7 +60,6 @@ export function QuestionCatalogClient({
         {
           query: {
             courseId: nextFilters.courseId || undefined,
-            universityId: nextFilters.universityId || undefined,
             departmentId: nextFilters.departmentId || undefined,
             sort: nextFilters.sort,
           },

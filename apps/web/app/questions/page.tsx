@@ -6,8 +6,8 @@ import { QuestionCatalogClient } from "./question-catalog-client"
 export default async function QuestionsPage() {
   const [univRes, courseRes, questionsRes] = await Promise.all([
     client.api.universities.$get(),
-    client.api.courses.$get(),
-    client.api.questions.$get(),
+    client.api.courses.$get({ query: {} }),
+    client.api.questions.$get({ query: {} }),
   ])
 
   const universities = univRes.ok ? await univRes.json() : []

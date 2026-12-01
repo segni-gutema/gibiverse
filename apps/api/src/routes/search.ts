@@ -1,7 +1,11 @@
 import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
-import { searchQuerySchema, type SearchType } from "@gibiverse/shared/types"
-import { statusFor } from "../lib/result.js"
+import {
+  searchQuerySchema,
+  type SearchType,
+} from "@gibiverse/shared/validation"
+import { statusFor, studentFromUser } from "../lib/result.js"
+import { validationErrorHandler } from "../lib/validation.js"
 import { optionalAuth } from "../middleware/auth.js"
 import type { createSearch } from "../modules/search/index.js"
 
@@ -13,11 +17,11 @@ export function createSearchRoutes({ search }: SearchDeps) {
   return new Hono().get(
     "/",
     optionalAuth,
-    zValidator("query", searchQuerySchema, (result, c) => {
-      if (!result.success) {
-        return c.json({ error: "Invalid search type" }, 400)
-      }
-    }),
+    zValidator(
+      "query",
+      searchQuerySchema,
+      validationErrorHandler("Invalid search query")
+    ),
     async (c) => {
       const user = c.get("user")
       const {
@@ -33,7 +37,7 @@ export function createSearchRoutes({ search }: SearchDeps) {
       const result = await search.searchAll({
         query: q,
         type,
-        student: user ? { id: user.id, name: user.name } : null,
+        student: studentFromUser(user),
         universityId,
         departmentId,
         courseId,

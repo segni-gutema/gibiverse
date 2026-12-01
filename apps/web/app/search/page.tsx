@@ -69,8 +69,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   try {
     const [univRes, deptRes, courseRes, searchRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
-      client.api.departments.$get().catch(() => null),
-      client.api.courses.$get().catch(() => null),
+      client.api.departments.$get({ query: {} }).catch(() => null),
+      client.api.courses.$get({ query: {} }).catch(() => null),
       query
         ? client.api.search
             .$get({

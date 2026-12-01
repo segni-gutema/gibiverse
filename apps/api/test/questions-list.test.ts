@@ -190,3 +190,10 @@ test("GET /api/questions rejects invalid sort", async () => {
   const payload = (await res.json()) as { error: string }
   assert.match(payload.error, /sort/i)
 })
+
+test("GET /api/questions defaults empty sort to newest", async () => {
+  const res = await app.request("/api/questions?sort=")
+  assert.strictEqual(res.status, 200)
+  const rows = (await res.json()) as ListedQuestion[]
+  assert.ok(Array.isArray(rows))
+})

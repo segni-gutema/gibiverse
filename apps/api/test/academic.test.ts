@@ -110,6 +110,24 @@ test("GET /api/courses filters by departmentId and universityId", async () => {
   assert.ok(!uniBody.some((c) => c.id === otherCourseId))
 })
 
+test("GET /api/departments and /api/courses return consistent 400 on invalid query", async () => {
+  const deptRes = await app.request(
+    `/api/departments?universityId=${uniId}&universityId=${otherUniId}`
+  )
+  assert.strictEqual(deptRes.status, 400)
+  const deptErr = (await deptRes.json()) as { error: string }
+  assert.strictEqual(typeof deptErr.error, "string")
+  assert.ok(deptErr.error.length > 0)
+
+  const courseRes = await app.request(
+    `/api/courses?departmentId=${deptId}&departmentId=${otherDeptId}`
+  )
+  assert.strictEqual(courseRes.status, 400)
+  const courseErr = (await courseRes.json()) as { error: string }
+  assert.strictEqual(typeof courseErr.error, "string")
+  assert.ok(courseErr.error.length > 0)
+})
+
 function pgErrorMessage(err: unknown): string {
   if (!(err instanceof Error)) return String(err)
   const cause = (err as Error & { cause?: unknown }).cause

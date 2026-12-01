@@ -1,4 +1,3 @@
-import { z } from "zod"
 import type { CourseMaterialType } from "./course-material"
 
 export type University = {
@@ -57,10 +56,3 @@ export type CourseDetailsData = CourseSummary & {
   materials: ScopedCourseMaterial[]
   questions: ScopedQuestion[]
 }
-
-export const courseQuerySchema = z.object({
-  universityId: z.string().optional(),
-  departmentId: z.string().optional(),
-})
-
-export type CourseQuery = z.infer<typeof courseQuerySchema>

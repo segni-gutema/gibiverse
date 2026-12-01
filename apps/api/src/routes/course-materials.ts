@@ -5,6 +5,7 @@ import {
   uploadCourseMaterialSchema,
 } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
+import { validationErrorHandler } from "../lib/validation.js"
 import { requireAuth } from "../middleware/auth.js"
 import type { createCourseMaterials } from "../modules/course-materials/index.js"
 
@@ -47,14 +48,11 @@ export function createCourseMaterialRoutes({
   return new Hono()
     .get(
       "/",
-      zValidator("query", listCourseMaterialsQuerySchema, (result, c) => {
-        if (!result.success) {
-          return c.json(
-            { error: result.error.issues[0]?.message ?? "Invalid query" },
-            400
-          )
-        }
-      }),
+      zValidator(
+        "query",
+        listCourseMaterialsQuerySchema,
+        validationErrorHandler("Invalid query")
+      ),
       async (c) => {
         const { courseMaterialType, universityId, departmentId, courseId } =
           c.req.valid("query")
@@ -95,14 +93,11 @@ export function createCourseMaterialRoutes({
     .post(
       "/",
       requireAuth,
-      zValidator("form", uploadCourseMaterialSchema, (result, c) => {
-        if (!result.success) {
-          return c.json(
-            { error: result.error.issues[0]?.message ?? "Invalid upload" },
-            400
-          )
-        }
-      }),
+      zValidator(
+        "form",
+        uploadCourseMaterialSchema,
+        validationErrorHandler("Invalid upload")
+      ),
       async (c) => {
         const user = c.get("user")
         if (!user) {
