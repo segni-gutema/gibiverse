@@ -1,12 +1,10 @@
-import "dotenv/config"
 import pg from "pg"
+import { defineRelations } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
+import { env } from "../lib/env.js"
+import * as schema from "./schema/index.js"
 
-const defaultConnectionString =
-  "postgresql://postgres:test@localhost:5432/gibiverse"
-const connectionString =
-  process.env.DATABASE_URL ||
-  (process.env.PGHOST ? undefined : defaultConnectionString)
+const connectionString = env.databaseUrl
 
 // Connect via standard TCP connection string if provided and not using URL-encoded
 // Unix sockets; otherwise fall back to explicit connection parameters.
@@ -14,13 +12,15 @@ export const pool =
   connectionString && !connectionString.includes("%2F")
     ? new pg.Pool({ connectionString })
     : new pg.Pool({
-        host: process.env.PGHOST || "localhost",
-        port: Number(process.env.PGPORT) || 5432,
-        user: process.env.PGUSER || "postgres",
-        password: process.env.PGPASSWORD || "test",
-        database: process.env.PGDATABASE || "gibiverse",
+        host: env.pg.host,
+        port: env.pg.port,
+        user: env.pg.user,
+        password: env.pg.password,
+        database: env.pg.database,
       })
 
-const db = drizzle({ client: pool })
+const relations = defineRelations(schema)
+
+const db = drizzle({ client: pool, relations })
 
 export default db
