@@ -7,6 +7,16 @@ export type StudentIdentity = {
   name: string
 }
 
+/**
+ * Maps an authenticated Hono context user to a domain `StudentIdentity`, or `null` when unauthenticated.
+ */
+export function studentFromUser(
+  user: { id: string; name: string } | null | undefined
+): StudentIdentity | null {
+  if (!user) return null
+  return { id: user.id, name: user.name }
+}
+
 export type ErrorCode = "validation" | "not_found" | "forbidden"
 
 export type DomainError = {

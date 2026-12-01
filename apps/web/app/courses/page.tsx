@@ -13,8 +13,8 @@ export default async function CoursesPage() {
   try {
     const [univRes, deptRes, courseRes] = await Promise.all([
       client.api.universities.$get(),
-      client.api.departments.$get(),
-      client.api.courses.$get(),
+      client.api.departments.$get({ query: {} }),
+      client.api.courses.$get({ query: {} }),
     ])
 
     universities = univRes.ok ? await univRes.json() : []

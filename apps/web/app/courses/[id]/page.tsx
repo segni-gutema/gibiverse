@@ -27,11 +27,7 @@ export default async function CourseDetailsPage({
 
     const [univRes, scopedCoursesRes] = await Promise.all([
       client.api.universities.$get(),
-      (
-        client.api.courses.$get as (args?: {
-          query?: { universityId?: string; departmentId?: string }
-        }) => Promise<Response>
-      )({
+      client.api.courses.$get({
         query: { universityId: course.universityId },
       }),
     ])

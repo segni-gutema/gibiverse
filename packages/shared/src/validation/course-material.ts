@@ -2,12 +2,30 @@ import { z } from "zod"
 import {
   ALLOWED_EXTENSIONS,
   ALLOWED_MIME_TYPES,
+  COURSE_MATERIAL_TYPES,
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
   ACADEMIC_PERIOD_REGEX,
-  courseMaterialTypeSchema,
 } from "../types/course-material"
 import { formatBytes } from "../utils/course-material"
+import { optionalQueryString } from "./common"
+
+export const courseMaterialTypeSchema = z.enum(COURSE_MATERIAL_TYPES, {
+  message: "Invalid course material type",
+})
+
+export const semesterSchema = z.union(
+  [
+    z.literal("1"),
+    z.literal("2"),
+    z.literal("summer"),
+    z.literal(1).transform(() => "1" as const),
+    z.literal(2).transform(() => "2" as const),
+  ],
+  {
+    message: "Invalid semester",
+  }
+)
 
 export const academicPeriodSchema = z
   .string()
@@ -59,22 +77,13 @@ export function validateFile(file: FileLike): FileValidationResult {
   return { valid: true }
 }
 
-const optionalString = z
-  .string()
-  .trim()
-  .optional()
-  .transform((val) => (val && val.length > 0 ? val : undefined))
-
 export const listCourseMaterialsQuerySchema = z.object({
-  courseMaterialType: z
-    .string()
-    .trim()
-    .optional()
-    .transform((val) => (val && val.length > 0 ? val : undefined))
-    .pipe(courseMaterialTypeSchema.optional()),
-  universityId: optionalString,
-  departmentId: optionalString,
-  courseId: optionalString,
+  courseMaterialType: optionalQueryString.pipe(
+    courseMaterialTypeSchema.optional()
+  ),
+  universityId: optionalQueryString,
+  departmentId: optionalQueryString,
+  courseId: optionalQueryString,
 })
 
 export type ListCourseMaterialsQuery = z.infer<

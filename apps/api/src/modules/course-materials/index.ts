@@ -13,10 +13,10 @@ import {
 } from "../../lib/result.js"
 import type { StorageProvider } from "../../storage/types.js"
 import {
-  isCourseMaterialType,
-  isAcademicPeriod,
-  validateUploadFile,
-} from "./validation.js"
+  academicPeriodSchema,
+  courseMaterialTypeSchema,
+  validateFile,
+} from "@gibiverse/shared/validation"
 
 export type CourseMaterialFileInput = {
   name: string
@@ -67,14 +67,14 @@ export function createCourseMaterials(deps: {
     if (!courseId) {
       return err("validation", "Course is required")
     }
-    if (!isCourseMaterialType(courseMaterialType)) {
+    if (!courseMaterialTypeSchema.safeParse(courseMaterialType).success) {
       return err("validation", "Invalid course material type")
     }
-    if (!isAcademicPeriod(academicPeriod)) {
+    if (!academicPeriodSchema.safeParse(academicPeriod).success) {
       return err("validation", "Invalid academic period")
     }
 
-    const fileValidation = validateUploadFile({
+    const fileValidation = validateFile({
       name: input.file.name,
       size: input.file.size,
       type: input.file.type,
@@ -128,7 +128,7 @@ export function createCourseMaterials(deps: {
   async function list(filters: ListFilters = {}) {
     if (
       filters.courseMaterialType &&
-      !isCourseMaterialType(filters.courseMaterialType)
+      !courseMaterialTypeSchema.safeParse(filters.courseMaterialType).success
     ) {
       return err("validation", "Invalid course material type")
     }

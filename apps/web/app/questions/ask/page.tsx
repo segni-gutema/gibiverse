@@ -4,7 +4,7 @@ import { client } from "@gibiverse/api-client"
 export default async function AskQuestionPage() {
   const [univRes, courseRes] = await Promise.all([
     client.api.universities.$get(),
-    client.api.courses.$get(),
+    client.api.courses.$get({ query: {} }),
   ])
 
   const universities = univRes.ok ? await univRes.json() : []

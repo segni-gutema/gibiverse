@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import { castVoteSchema } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
+import { validationErrorHandler } from "../lib/validation.js"
 import { requireAuth } from "../middleware/auth.js"
 import type { createVoting } from "../modules/voting/index.js"
 
@@ -11,7 +12,11 @@ export function createVoteRoutes({ voting }: VotingDeps) {
   return new Hono().post(
     "/",
     requireAuth,
-    zValidator("json", castVoteSchema),
+    zValidator(
+      "json",
+      castVoteSchema,
+      validationErrorHandler("Invalid vote payload")
+    ),
     async (c) => {
       const student = c.get("user")
       if (!student) {

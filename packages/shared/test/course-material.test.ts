@@ -2,7 +2,6 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   COURSE_MATERIAL_TYPES,
-  courseMaterialTypeSchema,
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
   ALLOWED_EXTENSIONS,
@@ -13,6 +12,7 @@ import {
 } from "../src/types/course-material.js"
 import { formatBytes } from "../src/utils/course-material.js"
 import {
+  courseMaterialTypeSchema,
   validateFile,
   academicPeriodSchema,
   listCourseMaterialsQuerySchema,

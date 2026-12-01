@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { MAX_FILE_SIZE_BYTES } from "@gibiverse/shared/types"
 import {
-  MAX_FILE_SIZE_BYTES,
   validateFile,
   sanitizeTitleFromFilename,
   detectCourseMaterialType,

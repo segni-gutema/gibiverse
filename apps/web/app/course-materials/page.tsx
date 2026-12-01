@@ -6,7 +6,7 @@ import { CourseMaterialCatalogClient } from "./course-material-catalog-client"
 export default async function CourseMaterialsPage() {
   const [univRes, courseRes, materialsRes] = await Promise.all([
     client.api.universities.$get(),
-    client.api.courses.$get(),
+    client.api.courses.$get({ query: {} }),
     client.api["course-materials"].$get({ query: {} }),
   ])
 

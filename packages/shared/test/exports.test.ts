@@ -111,6 +111,18 @@ test("subpath export ./validation resolves and provides validation schemas", asy
     validationModule.uploadCourseMaterialSchema,
     "uploadCourseMaterialSchema should be exported"
   )
+  assert.ok(
+    validationModule.departmentQuerySchema,
+    "departmentQuerySchema should be exported"
+  )
+  assert.ok(
+    validationModule.courseQuerySchema,
+    "courseQuerySchema should be exported"
+  )
+  assert.ok(
+    validationModule.listQuestionsQuerySchema,
+    "listQuestionsQuerySchema should be exported"
+  )
   assert.equal(
     // @ts-expect-error uploadResourceSchema should not exist
     validationModule.uploadResourceSchema,

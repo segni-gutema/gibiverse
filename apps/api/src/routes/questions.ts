@@ -1,48 +1,47 @@
 import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import {
-  questionSortSchema,
+  listQuestionsQuerySchema,
   askQuestionSchema,
   postAnswerSchema,
   acceptAnswerSchema,
-} from "@gibiverse/shared/types"
-import { statusFor } from "../lib/result.js"
+} from "@gibiverse/shared/validation"
+import { statusFor, studentFromUser } from "../lib/result.js"
+import { validationErrorHandler } from "../lib/validation.js"
 import { requireAuth, optionalAuth } from "../middleware/auth.js"
 import type { createQa } from "../modules/qa/index.js"
 
 type QaDeps = { qa: ReturnType<typeof createQa> }
 
-function studentFromUser(
-  user: { id: string; name: string } | null | undefined
-) {
-  if (!user) return null
-  return { id: user.id, name: user.name }
-}
-
 export function createQuestionRoutes({ qa }: QaDeps) {
   return new Hono()
-    .get("/", optionalAuth, async (c) => {
-      const user = c.get("user")
-      const courseId = c.req.query("courseId")?.trim() || undefined
-      const departmentId = c.req.query("departmentId")?.trim() || undefined
-      const sortRaw = c.req.query("sort")?.trim() || "newest"
+    .get(
+      "/",
+      optionalAuth,
+      zValidator(
+        "query",
+        listQuestionsQuerySchema,
+        validationErrorHandler("Invalid query parameters")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        const filters = c.req.valid("query")
 
-      const sortParsed = questionSortSchema.safeParse(sortRaw)
-      if (!sortParsed.success) {
-        return c.json({ error: "Invalid sort" }, 400)
+        const result = await qa.list({
+          student: studentFromUser(user),
+          filters,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data)
       }
-
-      const result = await qa.list({
-        student: studentFromUser(user),
-        filters: { courseId, departmentId, sort: sortParsed.data },
-      })
-
-      if (!result.ok) {
-        return c.json({ error: result.error.message }, statusFor(result.error))
-      }
-
-      return c.json(result.data)
-    })
+    )
     .get("/:id", optionalAuth, async (c) => {
       const user = c.get("user")
       const questionId = c.req.param("id")
@@ -61,17 +60,11 @@ export function createQuestionRoutes({ qa }: QaDeps) {
     .post(
       "/",
       requireAuth,
-      zValidator("json", askQuestionSchema, (result, c) => {
-        if (!result.success) {
-          return c.json(
-            {
-              error:
-                result.error.issues[0]?.message ?? "Invalid question input",
-            },
-            400
-          )
-        }
-      }),
+      zValidator(
+        "json",
+        askQuestionSchema,
+        validationErrorHandler("Invalid question input")
+      ),
       async (c) => {
         const user = c.get("user")
         if (!user) {
@@ -98,16 +91,11 @@ export function createQuestionRoutes({ qa }: QaDeps) {
     .post(
       "/:id/answers",
       requireAuth,
-      zValidator("json", postAnswerSchema, (result, c) => {
-        if (!result.success) {
-          return c.json(
-            {
-              error: result.error.issues[0]?.message ?? "Invalid answer input",
-            },
-            400
-          )
-        }
-      }),
+      zValidator(
+        "json",
+        postAnswerSchema,
+        validationErrorHandler("Invalid answer input")
+      ),
       async (c) => {
         const user = c.get("user")
         if (!user) {
@@ -136,18 +124,11 @@ export function createQuestionRoutes({ qa }: QaDeps) {
     .post(
       "/:id/accept",
       requireAuth,
-      zValidator("json", acceptAnswerSchema, (result, c) => {
-        if (!result.success) {
-          return c.json(
-            {
-              error:
-                result.error.issues[0]?.message ??
-                "Invalid accepted answer payload",
-            },
-            400
-          )
-        }
-      }),
+      zValidator(
+        "json",
+        acceptAnswerSchema,
+        validationErrorHandler("Invalid accepted answer payload")
+      ),
       async (c) => {
         const user = c.get("user")
         if (!user) {

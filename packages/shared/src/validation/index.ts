@@ -1,9 +1,8 @@
 /**
- * Shared validation schemas foundation for Gibiverse.
+ * Shared validation schemas and inferred payload/query types for Gibiverse.
  */
-export * from "../types/vote"
-export * from "../types/qa"
-export * from "../types/search"
-export * from "../types/course-material"
-export * from "../types/academic"
+export * from "./academic"
 export * from "./course-material"
+export * from "./qa"
+export * from "./search"
+export * from "./vote"

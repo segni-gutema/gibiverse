@@ -2,10 +2,11 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   questionSortSchema,
+  listQuestionsQuerySchema,
   askQuestionSchema,
   postAnswerSchema,
   acceptAnswerSchema,
-} from "../src/types/index.js"
+} from "../src/validation/qa.js"
 
 test("questionSortSchema validates allowed sort options and rejects invalid", () => {
   assert.equal(questionSortSchema.safeParse("newest").success, true)
@@ -102,4 +103,34 @@ test("acceptAnswerSchema validates answerId, null, or optional", () => {
   // Empty string or whitespace-only is rejected
   assert.equal(acceptAnswerSchema.safeParse({ answerId: "  " }).success, false)
   assert.equal(acceptAnswerSchema.safeParse({ answerId: 123 }).success, false)
+})
+
+test("listQuestionsQuerySchema normalizes optional filters and defaults sort", () => {
+  const empty = listQuestionsQuerySchema.safeParse({})
+  assert.equal(empty.success, true)
+  if (empty.success) {
+    assert.deepEqual(empty.data, {
+      sort: "newest",
+    })
+  }
+
+  const whitespace = listQuestionsQuerySchema.safeParse({
+    courseId: "  ",
+    departmentId: " dept-1 ",
+    sort: " most_voted ",
+  })
+  assert.equal(whitespace.success, true)
+  if (whitespace.success) {
+    assert.deepEqual(whitespace.data, {
+      courseId: undefined,
+      departmentId: "dept-1",
+      sort: "most_voted",
+    })
+  }
+
+  const invalidSort = listQuestionsQuerySchema.safeParse({ sort: "popular" })
+  assert.equal(invalidSort.success, false)
+  if (!invalidSort.success) {
+    assert.equal(invalidSort.error.issues[0]?.message, "Invalid sort")
+  }
 })

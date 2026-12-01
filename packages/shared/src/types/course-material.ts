@@ -1,5 +1,3 @@
-import { z } from "zod"
-
 /**
  * Allowed course material classifications in Gibiverse.
  */
@@ -12,29 +10,12 @@ export const COURSE_MATERIAL_TYPES = [
   "other",
 ] as const
 
-export const courseMaterialTypeSchema = z.enum(COURSE_MATERIAL_TYPES, {
-  message: "Invalid course material type",
-})
-
-export type CourseMaterialType = z.infer<typeof courseMaterialTypeSchema>
+export type CourseMaterialType = (typeof COURSE_MATERIAL_TYPES)[number]
 
 /**
  * Allowed academic semesters in Gibiverse.
  */
 export const SEMESTERS = ["1", "2", "summer"] as const
-
-export const semesterSchema = z.union(
-  [
-    z.literal("1"),
-    z.literal("2"),
-    z.literal("summer"),
-    z.literal(1).transform(() => "1" as const),
-    z.literal(2).transform(() => "2" as const),
-  ],
-  {
-    message: "Invalid semester",
-  }
-)
 
 export type Semester = (typeof SEMESTERS)[number]
 

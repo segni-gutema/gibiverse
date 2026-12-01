@@ -1,10 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
-  SEARCH_TYPES,
   searchTypeSchema,
   searchQuerySchema,
-} from "../src/types/search.js"
+} from "../src/validation/search.js"
+import { SEARCH_TYPES } from "../src/types/search.js"
 
 test("SEARCH_TYPES contains expected domain search categories", () => {
   assert.deepEqual(SEARCH_TYPES, [
