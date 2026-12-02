@@ -14,6 +14,15 @@ export function createClient(baseUrl?: string): Client {
   return hcWithType(resolveBaseUrl(baseUrl))
 }
 
+export function createServerClient(
+  cookieHeader?: string | null,
+  baseUrl?: string
+): Client {
+  return hcWithType(resolveBaseUrl(baseUrl), {
+    headers: cookieHeader ? { cookie: cookieHeader } : undefined,
+  })
+}
+
 export const client: Client = createClient()
 
 export type { Client }

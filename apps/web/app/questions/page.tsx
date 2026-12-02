@@ -1,18 +1,22 @@
 import { MessageSquareQuote } from "lucide-react"
 import { AskQuestionButton } from "@/components/ask-question-button"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import { QuestionCatalogClient } from "./question-catalog-client"
 
+export const dynamic = "force-dynamic"
+
 export default async function QuestionsPage() {
+  const client = await getServerClient()
   const [univRes, courseRes, questionsRes] = await Promise.all([
-    client.api.universities.$get(),
-    client.api.courses.$get({ query: {} }),
-    client.api.questions.$get({ query: {} }),
+    client.api.universities.$get().catch(() => null),
+    client.api.courses.$get({ query: {} }).catch(() => null),
+    client.api.questions.$get({ query: {} }).catch(() => null),
   ])
 
-  const universities = univRes.ok ? await univRes.json() : []
-  const courses = courseRes.ok ? await courseRes.json() : []
-  const questions = questionsRes.ok ? await questionsRes.json() : []
+  const universities = univRes && univRes.ok ? await univRes.json() : []
+  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
+  const questions =
+    questionsRes && questionsRes.ok ? await questionsRes.json() : []
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

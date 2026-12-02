@@ -1,14 +1,17 @@
 import { AskQuestionButton } from "@/components/ask-question-button"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
+
+export const dynamic = "force-dynamic"
 
 export default async function AskQuestionPage() {
+  const client = await getServerClient()
   const [univRes, courseRes] = await Promise.all([
-    client.api.universities.$get(),
-    client.api.courses.$get({ query: {} }),
+    client.api.universities.$get().catch(() => null),
+    client.api.courses.$get({ query: {} }).catch(() => null),
   ])
 
-  const universities = univRes.ok ? await univRes.json() : []
-  const courses = courseRes.ok ? await courseRes.json() : []
+  const universities = univRes && univRes.ok ? await univRes.json() : []
+  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 px-4 py-12 sm:px-6 lg:px-8">

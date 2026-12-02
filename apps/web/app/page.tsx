@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import {
   DEFAULT_PLATFORM_OVERVIEW,
   formatActivityCounter,
@@ -27,6 +27,7 @@ import {
 export const dynamic = "force-dynamic"
 
 export default async function HomePage() {
+  const client = await getServerClient()
   const res = await client.api.overview.$get().catch(() => null)
   const overview = res && res.ok ? await res.json() : DEFAULT_PLATFORM_OVERVIEW
   const heroState = getOverviewEmptyState(overview.stats)
