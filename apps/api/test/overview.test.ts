@@ -10,7 +10,9 @@ import { user } from "../src/db/schema/auth.js"
 
 const suffix = Date.now()
 const uniId = `uni_ov_${suffix}`
+const uni2Id = `uni_ov2_${suffix}`
 const deptId = `dept_ov_${suffix}`
+const dept2Id = `dept_ov2_${suffix}`
 const courseActive1Id = `course_act1_${suffix}`
 const courseActive2Id = `course_act2_${suffix}`
 const courseInactiveId = `course_inact_${suffix}`
@@ -37,6 +39,9 @@ type OverviewResponse = {
     courseId: string
     courseCode: string
     courseName: string
+    universityId: string
+    universityName: string
+    departmentId: string
   }>
   recentQuestions: Array<{
     id: string
@@ -54,16 +59,29 @@ type OverviewResponse = {
 }
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `Overview University ${suffix}`,
-  })
+  await db.insert(university).values([
+    {
+      id: uniId,
+      name: `Overview University ${suffix}`,
+    },
+    {
+      id: uni2Id,
+      name: `Overview University Two ${suffix}`,
+    },
+  ])
 
-  await db.insert(department).values({
-    id: deptId,
-    name: `Overview Department ${suffix}`,
-    universityId: uniId,
-  })
+  await db.insert(department).values([
+    {
+      id: deptId,
+      name: `Overview Department ${suffix}`,
+      universityId: uniId,
+    },
+    {
+      id: dept2Id,
+      name: `Overview Department Two ${suffix}`,
+      universityId: uni2Id,
+    },
+  ])
 
   await db.insert(course).values([
     {
@@ -77,8 +95,8 @@ before(async () => {
       id: courseActive2Id,
       name: "Linear Algebra",
       code: `MA${String(suffix).slice(-4)}B`,
-      universityId: uniId,
-      departmentId: deptId,
+      universityId: uni2Id,
+      departmentId: dept2Id,
     },
     {
       id: courseInactiveId,
@@ -108,8 +126,8 @@ after(async () => {
       inArray(course.id, [courseActive1Id, courseActive2Id, courseInactiveId])
     )
   await db.delete(user).where(eq(user.id, studentId))
-  await db.delete(department).where(eq(department.id, deptId))
-  await db.delete(university).where(eq(university.id, uniId))
+  await db.delete(department).where(inArray(department.id, [deptId, dept2Id]))
+  await db.delete(university).where(inArray(university.id, [uniId, uni2Id]))
 })
 
 test("GET /api/overview returns zero counts and empty feeds when platform has no activity", async () => {
@@ -165,7 +183,7 @@ test("GET /api/overview returns aggregated platform statistics and recent feeds"
       filePath: "uploads/notes.pdf",
       fileSize: 2048,
       mimeType: "application/pdf",
-      courseId: courseActive1Id,
+      courseId: courseActive2Id,
       userId: studentId,
       createdAt: new Date("2026-11-12T10:00:00Z"),
     },
@@ -192,6 +210,17 @@ test("GET /api/overview returns aggregated platform statistics and recent feeds"
   assert.equal(updatedData.stats.activeCourses, prevActiveCourses + 2)
 
   // Recent course materials should include resource2 (more recent) and resource1
+  const foundRes1 = updatedData.recentCourseMaterials.find(
+    (r) => r.id === resource1Id
+  )
+  assert.ok(
+    foundRes1,
+    "resource1 should appear in recent course materials feed"
+  )
+  assert.equal(foundRes1.universityId, uniId)
+  assert.equal(foundRes1.universityName, `Overview University ${suffix}`)
+  assert.equal(foundRes1.departmentId, deptId)
+
   const foundRes2 = updatedData.recentCourseMaterials.find(
     (r) => r.id === resource2Id
   )
@@ -200,9 +229,12 @@ test("GET /api/overview returns aggregated platform statistics and recent feeds"
     "resource2 should appear in recent course materials feed"
   )
   assert.equal(foundRes2.title, "Algorithms Lecture 1 Notes")
-  assert.equal(foundRes2.courseCode, `CS${String(suffix).slice(-4)}A`)
+  assert.equal(foundRes2.courseCode, `MA${String(suffix).slice(-4)}B`)
   assert.equal(foundRes2.courseMaterialType, "notes")
   assert.equal(foundRes2.academicPeriod, "2024/2025 semester 1")
+  assert.equal(foundRes2.universityId, uni2Id)
+  assert.equal(foundRes2.universityName, `Overview University Two ${suffix}`)
+  assert.equal(foundRes2.departmentId, dept2Id)
 
   // Recent/active questions should include question1
   const foundQ1 = updatedData.recentQuestions.find((q) => q.id === question1Id)

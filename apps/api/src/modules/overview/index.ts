@@ -1,5 +1,5 @@
 import { count, desc, eq, sql } from "drizzle-orm"
-import { course } from "../../db/schema/academic.js"
+import { course, university } from "../../db/schema/academic.js"
 import { user as student } from "../../db/schema/auth.js"
 import { question } from "../../db/schema/question.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
@@ -55,9 +55,13 @@ export function createOverview(deps: { db: Db }) {
           courseId: courseMaterial.courseId,
           courseCode: course.code,
           courseName: course.name,
+          universityId: course.universityId,
+          universityName: university.name,
+          departmentId: course.departmentId,
         })
         .from(courseMaterial)
         .innerJoin(course, eq(courseMaterial.courseId, course.id))
+        .innerJoin(university, eq(course.universityId, university.id))
         .orderBy(desc(courseMaterial.createdAt))
         .limit(6),
       db

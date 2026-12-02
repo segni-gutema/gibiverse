@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { and, desc, eq, type SQL } from "drizzle-orm"
-import { course } from "../../db/schema/academic.js"
+import { course, department, university } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
 import type { CourseMaterialType } from "@gibiverse/shared/types"
@@ -160,10 +160,12 @@ export function createCourseMaterials(deps: {
         courseCode: course.code,
         courseName: course.name,
         universityId: course.universityId,
+        universityName: university.name,
         departmentId: course.departmentId,
       })
       .from(courseMaterial)
       .innerJoin(course, eq(courseMaterial.courseId, course.id))
+      .innerJoin(university, eq(course.universityId, university.id))
       .orderBy(desc(courseMaterial.createdAt))
 
     const rows =
@@ -188,6 +190,8 @@ export function createCourseMaterials(deps: {
       courseCode: string
       courseName: string
       universityId: string
+      universityName: string
+      departmentName: string
       studentId: string
       studentName: string
     }>
@@ -210,11 +214,15 @@ export function createCourseMaterials(deps: {
         courseCode: course.code,
         courseName: course.name,
         universityId: course.universityId,
+        universityName: university.name,
+        departmentName: department.name,
         studentId: courseMaterial.userId,
         studentName: studentTable.name,
       })
       .from(courseMaterial)
       .innerJoin(course, eq(courseMaterial.courseId, course.id))
+      .innerJoin(university, eq(course.universityId, university.id))
+      .innerJoin(department, eq(course.departmentId, department.id))
       .innerJoin(studentTable, eq(courseMaterial.userId, studentTable.id))
       .where(eq(courseMaterial.id, courseMaterialId))
       .limit(1)

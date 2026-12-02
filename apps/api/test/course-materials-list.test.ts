@@ -9,17 +9,22 @@ import { user } from "../src/db/schema/auth.js"
 
 const suffix = Date.now()
 const uniId = `uni_cmlist_${suffix}`
+const uni2Id = `uni_cmlist2_${suffix}`
 const deptCsId = `dept_cs_${suffix}`
 const deptMathId = `dept_math_${suffix}`
+const deptPhysId = `dept_phys_${suffix}`
 const courseCsId = `course_cs_${suffix}`
 const courseMathId = `course_math_${suffix}`
+const coursePhysId = `course_phys_${suffix}`
 const courseCsCode = `LC${String(suffix).slice(-3)}`
 const courseMathCode = `LM${String(suffix).slice(-3)}`
+const coursePhysCode = `LP${String(suffix).slice(-3)}`
 const studentId = `user_cmlist_${suffix}`
 
 const examId = `cm_exam_${suffix}`
 const notesId = `cm_notes_${suffix}`
 const mathExamId = `cm_math_exam_${suffix}`
+const physExamId = `cm_phys_exam_${suffix}`
 
 type ListedCourseMaterial = {
   id: string
@@ -31,14 +36,21 @@ type ListedCourseMaterial = {
   courseCode: string
   courseName: string
   universityId: string
+  universityName: string
   departmentId: string
 }
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `List Uni ${suffix}`,
-  })
+  await db.insert(university).values([
+    {
+      id: uniId,
+      name: `List Uni ${suffix}`,
+    },
+    {
+      id: uni2Id,
+      name: `List Uni Two ${suffix}`,
+    },
+  ])
   await db.insert(department).values([
     {
       id: deptCsId,
@@ -49,6 +61,11 @@ before(async () => {
       id: deptMathId,
       name: `Math ${suffix}`,
       universityId: uniId,
+    },
+    {
+      id: deptPhysId,
+      name: `Physics ${suffix}`,
+      universityId: uni2Id,
     },
   ])
   await db.insert(course).values([
@@ -65,6 +82,13 @@ before(async () => {
       code: courseMathCode,
       universityId: uniId,
       departmentId: deptMathId,
+    },
+    {
+      id: coursePhysId,
+      name: "Mechanics",
+      code: coursePhysCode,
+      universityId: uni2Id,
+      departmentId: deptPhysId,
     },
   ])
   await db.insert(user).values({
@@ -111,19 +135,33 @@ before(async () => {
       filePath: `course-materials/${suffix}/math.pdf`,
       fileName: "math.pdf",
     },
+    {
+      id: physExamId,
+      title: "Physics Quiz",
+      courseId: coursePhysId,
+      courseMaterialType: "exam",
+      academicPeriod: "2024/2025 semester 1",
+      ...fileMeta,
+      filePath: `course-materials/${suffix}/phys.pdf`,
+      fileName: "phys.pdf",
+    },
   ])
 })
 
 after(async () => {
   await db
     .delete(courseMaterial)
-    .where(inArray(courseMaterial.id, [examId, notesId, mathExamId]))
+    .where(
+      inArray(courseMaterial.id, [examId, notesId, mathExamId, physExamId])
+    )
   await db.delete(user).where(eq(user.id, studentId))
-  await db.delete(course).where(inArray(course.id, [courseCsId, courseMathId]))
+  await db
+    .delete(course)
+    .where(inArray(course.id, [courseCsId, courseMathId, coursePhysId]))
   await db
     .delete(department)
-    .where(inArray(department.id, [deptCsId, deptMathId]))
-  await db.delete(university).where(eq(university.id, uniId))
+    .where(inArray(department.id, [deptCsId, deptMathId, deptPhysId]))
+  await db.delete(university).where(inArray(university.id, [uniId, uni2Id]))
 })
 
 test("GET /api/course-materials lists catalog fields for each course material", async () => {
@@ -141,8 +179,14 @@ test("GET /api/course-materials lists catalog fields for each course material", 
   assert.strictEqual(match.courseCode, courseCsCode)
   assert.strictEqual(match.courseName, "Algorithms")
   assert.strictEqual(match.universityId, uniId)
+  assert.strictEqual(match.universityName, `List Uni ${suffix}`)
   assert.strictEqual(match.departmentId, deptCsId)
   assert.ok(typeof match.createdAt === "string" && match.createdAt.length > 0)
+
+  const secondUniMatch = body.find((row) => row.id === physExamId)
+  assert.ok(secondUniMatch, "Second university exam should appear in listing")
+  assert.strictEqual(secondUniMatch.universityId, uni2Id)
+  assert.strictEqual(secondUniMatch.universityName, `List Uni Two ${suffix}`)
 })
 
 test("GET /api/course-materials filters by universityId", async () => {

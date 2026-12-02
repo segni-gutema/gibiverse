@@ -25,35 +25,14 @@ export default async function CourseMaterialDetailPage({
   params,
 }: CourseMaterialPageProps) {
   const { id } = await params
-  const [res, coursesRes, deptRes, univRes] = await Promise.all([
-    client.api["course-materials"][":id"]
-      .$get({
-        param: { id },
-      })
-      .catch(() => null),
-    client.api.courses.$get({ query: {} }).catch(() => null),
-    client.api.departments.$get({ query: {} }).catch(() => null),
-    client.api.universities.$get().catch(() => null),
-  ])
+  const res = await client.api["course-materials"][":id"]
+    .$get({
+      param: { id },
+    })
+    .catch(() => null)
 
   if (!res || !res.ok) notFound()
   const courseMaterial = await res.json()
-
-  const courses = coursesRes && coursesRes.ok ? await coursesRes.json() : []
-  const departments = deptRes && deptRes.ok ? await deptRes.json() : []
-  const universities = univRes && univRes.ok ? await univRes.json() : []
-
-  const matchedCourse = courses.find((c) => c.id === courseMaterial.courseId)
-  const matchedDept = departments.find(
-    (d) => d.id === matchedCourse?.departmentId
-  )
-  const matchedUni = universities.find(
-    (u) => u.id === matchedDept?.universityId
-  )
-
-  const universityName =
-    matchedUni?.name ?? universities[0]?.name ?? "Gibiverse University"
-  const departmentName = matchedDept?.name ?? "Computer Science"
 
   const previewType = resolvePreviewType(
     courseMaterial.fileName,
@@ -108,9 +87,9 @@ export default async function CourseMaterialDetailPage({
 
         {/* Row 2: University, Department, Course, Academic Year in middle */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-          <span>{universityName}</span>
+          <span>{courseMaterial.universityName}</span>
           <span className="text-muted-foreground/40">·</span>
-          <span>{departmentName}</span>
+          <span>{courseMaterial.departmentName}</span>
           <span className="text-muted-foreground/40">·</span>
           <span>
             {courseMaterial.courseCode} ({courseMaterial.courseName})
