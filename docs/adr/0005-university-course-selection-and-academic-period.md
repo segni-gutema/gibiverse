@@ -1,5 +1,19 @@
 # University-first course selection, description removal, and unified academic period
 
-Course material and question workflows now use direct University-to-Course filtering, description has been removed from course materials, and separate academic year and semester fields are unified into an academic period.
+Date: 2026-11-21
+Status: Accepted
 
-Instead of navigating academic departments in user-facing pickers, students select a University and then their Course directly across upload, filtering, and Q&A dialogs. The database schema retains `department_id` on courses as an internal grouping hierarchy while adding a first-class `university_id` column to `course` with foreign key integrity. Course materials no longer store or display optional descriptions, streamlining the upload dialog and metadata presentation. The separate `year` (integer) and `semester` (varchar) columns are combined into a single `academic_period` field formatted as `<YYYY>/<YYYY> semester <1|2>` (or `<YYYY>/<YYYY> summer`), validated via strict regex and selected via curated options.
+## Context
+
+Navigating academic departments in quick-action pickers added unnecessary friction when uploading **Course Material** or asking a **Question**. Additionally, optional descriptions on **Course Material** were rarely used, and separate `year` and `semester` fields complicated filtering and validation.
+
+## Decision
+
+- Use direct **University**-to-**Course** selection in quick upload and **Question** creation pickers, adding a first-class `university_id` foreign key on `course` while retaining `department_id` as an internal grouping hierarchy.
+- Remove the `description` field from **Course Material** storage and UI.
+- Combine separate `year` and `semester` fields into a single `academic_period` field formatted as `<YYYY>/<YYYY> semester <1|2>` or `<YYYY>/<YYYY> summer`, validated via regex and curated options.
+
+## Consequences
+
+- Faster, simpler upload and **Q&A** creation workflows.
+- Cleaner **Course Material** metadata and consistent **Academic Period** filtering.
