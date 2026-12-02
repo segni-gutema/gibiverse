@@ -8,21 +8,12 @@ import { Textarea } from "@gibiverse/ui/components/textarea"
 import { MarkdownRenderer } from "./markdown-renderer"
 import { client } from "@gibiverse/api-client"
 import { postAnswerSchema } from "@gibiverse/shared/types"
+import type { AnswerItem } from "@/app/questions/presentation"
 
 interface AnswerComposerProps {
   questionId: string
   isAuthenticated: boolean
-  onAnswerSubmitted: (answer: {
-    id: string
-    body: string
-    questionId: string
-    studentId: string
-    studentName: string
-    voteScore: number
-    isAccepted: boolean
-    createdAt: string
-    updatedAt: string
-  }) => void
+  onAnswerSubmitted: (answer: AnswerItem) => void
 }
 
 export function AnswerComposer({
@@ -88,7 +79,7 @@ export function AnswerComposer({
       const created = await res.json()
       setBody("")
       setActiveTab("write")
-      onAnswerSubmitted(created)
+      onAnswerSubmitted({ ...created, studentVote: null })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to post answer.")
     } finally {

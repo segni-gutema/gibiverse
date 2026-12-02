@@ -1,3 +1,9 @@
+import {
+  courseMaterialDownloadUrl,
+  courseMaterialPreviewUrl,
+  type Client,
+  type InferResponseType,
+} from "@gibiverse/api-client"
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
 import type {
@@ -69,24 +75,10 @@ export function buildCourseMaterialsQuery(
   return qs ? `/api/course-materials?${qs}` : "/api/course-materials"
 }
 
-export type CourseMaterialDetail = {
-  id: string
-  title: string
-  courseMaterialType: CourseMaterialType
-  academicPeriod: string
-  fileName: string
-  mimeType: string
-  fileSize: number
-  createdAt: string
-  courseId: string
-  courseCode: string
-  courseName: string
-  universityId: string
-  universityName: string
-  departmentName: string
-  studentId: string
-  studentName: string
-}
+export type CourseMaterialDetail = InferResponseType<
+  Client["api"]["course-materials"][":id"]["$get"],
+  200
+>
 
 export type CourseMaterialPreviewType =
   "pdf" | "docx" | "image" | "download-only"
@@ -100,13 +92,7 @@ export function getUploadSignInHref(
   return `/sign-in?callbackUrl=${callbackUrl}`
 }
 
-export function courseMaterialPreviewUrl(id: string): string {
-  return `/api/course-materials/${id}/preview`
-}
-
-export function courseMaterialDownloadUrl(id: string): string {
-  return `/api/course-materials/${id}/download`
-}
+export { courseMaterialPreviewUrl, courseMaterialDownloadUrl }
 
 export function resolvePreviewType(
   fileName: string,

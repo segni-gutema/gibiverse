@@ -1,3 +1,4 @@
+import type { Client, InferResponseType } from "@gibiverse/api-client"
 import type {
   SearchType,
   SearchSort,
@@ -43,14 +44,10 @@ export type SearchCounts = {
   courses: number
 }
 
-export type SearchResponse = {
-  query: string
-  type: SearchType
-  counts: SearchCounts
-  courseMaterials: SearchResultCourseMaterial[]
-  questions: SearchResultQuestion[]
-  courses: SearchResultCourse[]
-}
+export type SearchResponse = InferResponseType<
+  Client["api"]["search"]["$get"],
+  200
+>
 
 export type SearchFilterParams = {
   universityId?: string | null

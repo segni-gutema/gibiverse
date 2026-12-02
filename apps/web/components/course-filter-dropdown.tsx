@@ -18,8 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@gibiverse/ui/components/select"
-import type { Course, University } from "@/app/courses/presentation"
-import { filterCoursesByUniversity } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
+import { filterCoursesByUniversity } from "@/lib/course-filters"
 
 const ALL_OPTION = "__all_option__"
 

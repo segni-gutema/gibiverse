@@ -1,3 +1,4 @@
+import type { Client, InferResponseType } from "@gibiverse/api-client"
 import {
   postAnswerSchema,
   type QuestionSort,
@@ -57,36 +58,12 @@ export function buildQuestionsQuery(filters: QuestionCatalogFilters): string {
   return qs ? `/api/questions?${qs}` : "/api/questions"
 }
 
-export interface AnswerItem {
-  id: string
-  body: string
-  questionId: string
-  studentId: string
-  studentName: string
-  voteScore: number
-  isAccepted: boolean
-  studentVote?: number | null
-  createdAt: string
-  updatedAt: string
-}
+export type QuestionDetail = InferResponseType<
+  Client["api"]["questions"][":id"]["$get"],
+  200
+>
 
-export interface QuestionDetail {
-  id: string
-  title: string
-  body: string
-  courseId: string
-  courseCode: string
-  courseName: string
-  studentId: string
-  studentName: string
-  voteScore: number
-  answerCount: number
-  acceptedAnswerId: string | null
-  studentVote?: number | null
-  createdAt: string
-  updatedAt: string
-  answers: AnswerItem[]
-}
+export type AnswerItem = QuestionDetail["answers"][number]
 
 export function canAcceptAnswer(
   questionStudentId?: string | null,

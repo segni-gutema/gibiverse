@@ -17,7 +17,7 @@ import { Textarea } from "@gibiverse/ui/components/textarea"
 import { CoursePicker } from "@/components/course-picker"
 import { client } from "@gibiverse/api-client"
 import { askQuestionSchema } from "@gibiverse/shared/types"
-import type { Course, University } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 
 export type AskQuestionDialogProps = {
   open: boolean

@@ -64,14 +64,9 @@ export function getCourseDetailsEmptyState(
 
 export type CourseSortOption = "code-asc" | "materials-desc" | "qa-desc"
 
-/** Pure helper: courses belonging to a university (empty when no university). */
-export function filterCoursesByUniversity(
-  courses: Course[],
-  universityId: string | null | undefined
-): Course[] {
-  if (!universityId) return []
-  return courses.filter((course) => course.universityId === universityId)
-}
+import { filterCoursesByUniversity } from "@/lib/course-filters"
+
+export { filterCoursesByUniversity }
 
 /** Pure helper: courses belonging to a department (empty when no department). */
 export function filterCoursesByDepartment(

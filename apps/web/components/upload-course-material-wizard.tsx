@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from "@gibiverse/ui/components/select"
 import { CoursePicker } from "@/components/course-picker"
-import type { Course, University } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 import {
   MAX_FILE_SIZE_MB,
   courseMaterialTypeOptions,
@@ -45,7 +45,7 @@ import {
   sanitizeTitleFromFilename,
   validateFile,
 } from "@/lib/course-material-validation"
-import { uploadCourseMaterial } from "@/app/course-materials/upload/upload-course-material"
+import { uploadCourseMaterial } from "@/lib/upload-course-material"
 
 export type UploadCourseMaterialWizardProps = {
   open: boolean

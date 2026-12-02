@@ -10,11 +10,8 @@ import {
   SelectValue,
 } from "@gibiverse/ui/components/select"
 import { Label } from "@gibiverse/ui/components/label"
-import {
-  filterCoursesByUniversity,
-  type Course,
-  type University,
-} from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
+import { filterCoursesByUniversity } from "@/lib/course-filters"
 
 const ALL_VALUE = "__all__"
 

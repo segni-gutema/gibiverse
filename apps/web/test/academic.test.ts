@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { filterCoursesByUniversity } from "../lib/course-filters.js"
 import {
   filterCoursesByDepartment,
-  filterCoursesByUniversity,
   groupCoursesByDepartment,
 } from "../app/courses/presentation.js"
 import { SAMPLE_COURSES, SAMPLE_DEPARTMENTS } from "./fixtures.js"
