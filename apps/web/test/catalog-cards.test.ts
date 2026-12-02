@@ -7,23 +7,22 @@ import { QuestionCard } from "../components/question-card.js"
 import { CourseCard } from "../components/course-card.js"
 import { CourseFilterToolbar } from "../components/course-filter-toolbar.js"
 
+const sharedDom = setupDom()
+const prevSelf = (globalThis as { self?: unknown }).self
+const prevFetch = globalThis.fetch
+;(globalThis as { self?: unknown }).self = sharedDom.window
+globalThis.fetch = (async () =>
+  new Response(JSON.stringify({}), { status: 200 })) as typeof fetch
+
+test.after(async () => {
+  await sharedDom.render(React.createElement("div"))
+  ;(globalThis as { self?: unknown }).self = prevSelf
+  globalThis.fetch = prevFetch
+})
+
 function withDom(fn: (dom: ReturnType<typeof setupDom>) => Promise<void>) {
   return async () => {
-    const dom = setupDom()
-    const prevSelf = (globalThis as { self?: unknown }).self
-    const prevFetch = globalThis.fetch
-    ;(globalThis as { self?: unknown }).self = dom.window
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({}), { status: 200 })) as typeof fetch
-    try {
-      await fn(dom)
-    } finally {
-      await dom.render(React.createElement("div"))
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      await dom.cleanup()
-      ;(globalThis as { self?: unknown }).self = prevSelf
-      globalThis.fetch = prevFetch
-    }
+    await fn(sharedDom)
   }
 }
 
