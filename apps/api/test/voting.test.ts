@@ -3,27 +3,26 @@ import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import { randomUUID } from "node:crypto"
 import db from "../src/db/index.js"
-import { user } from "../src/db/schema/auth.js"
-import { university, department, course } from "../src/db/schema/academic.js"
 import { question, answer } from "../src/db/schema/question.js"
 import { vote } from "../src/db/schema/vote.js"
 import {
   createVoting,
   calculateVoteTransition,
 } from "../src/modules/voting/index.js"
+import {
+  createTestScope,
+  seedAcademicHierarchy,
+  seedStudent,
+  type SeededAcademicHierarchy,
+  type SeededStudent,
+} from "./fixtures.js"
 
-const suffix = Date.now()
-const uniId = `uni_vt_${suffix}`
-const deptId = `dept_vt_${suffix}`
-const courseId = `course_vt_${suffix}`
-const courseCode = `VT${String(suffix).slice(-3)}`
-
-const userA = { id: `usr_a_${suffix}`, name: "User Alpha" }
-const userB = { id: `usr_b_${suffix}`, name: "User Beta" }
-const concurrentUsers = Array.from({ length: 4 }, (_, i) => ({
-  id: `usr_conc_${suffix}_${i}`,
-  name: `Concurrent User ${i}`,
-}))
+const scope = createTestScope("vt")
+let academic: SeededAcademicHierarchy
+let seededStudents: SeededStudent[] = []
+let userA: { id: string; name: string }
+let userB: { id: string; name: string }
+let concurrentUsers: { id: string; name: string }[] = []
 
 let testQuestionId: string
 let testAnswerId: string
@@ -31,35 +30,37 @@ let testAnswerId: string
 const voting = createVoting({ db })
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `Voting Domain Uni ${suffix}`,
-  })
-  await db.insert(department).values({
-    id: deptId,
-    name: `Voting Domain Dept ${suffix}`,
-    universityId: uniId,
-  })
-  await db.insert(course).values({
-    id: courseId,
-    name: "Voting Domain Course",
-    code: courseCode,
-    universityId: uniId,
-    departmentId: deptId,
+  academic = await seedAcademicHierarchy({
+    scope,
+    universityName: `Voting Domain Uni ${scope.suffix}`,
+    departmentName: `Voting Domain Dept ${scope.suffix}`,
+    courseName: "Voting Domain Course",
+    courseCodeTag: "VT",
   })
 
-  // Insert test users
-  const allUsers = [userA, userB, ...concurrentUsers]
-  for (const u of allUsers) {
-    await db.insert(user).values({
-      id: u.id,
-      name: u.name,
-      email: `${u.id}@university.edu`,
-      emailVerified: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })
-  }
+  const seededA = await seedStudent({
+    scope,
+    label: "a",
+    name: "User Alpha",
+  })
+  const seededB = await seedStudent({
+    scope,
+    label: "b",
+    name: "User Beta",
+  })
+  const seededConcurrent = await Promise.all(
+    Array.from({ length: 4 }, (_, i) =>
+      seedStudent({
+        scope,
+        label: `conc_${i}`,
+        name: `Concurrent User ${i}`,
+      })
+    )
+  )
+  seededStudents = [seededA, seededB, ...seededConcurrent]
+  userA = { id: seededA.id, name: seededA.name }
+  userB = { id: seededB.id, name: seededB.name }
+  concurrentUsers = seededConcurrent.map((s) => ({ id: s.id, name: s.name }))
 
   // Insert test question
   testQuestionId = randomUUID()
@@ -67,7 +68,7 @@ before(async () => {
     id: testQuestionId,
     title: "Domain Voting Question?",
     body: "Does domain voting work at the seam?",
-    courseId,
+    courseId: academic.courseId,
     userId: userA.id,
   })
 
@@ -86,13 +87,9 @@ after(async () => {
   await db.delete(vote).where(eq(vote.targetId, testAnswerId))
   await db.delete(answer).where(eq(answer.id, testAnswerId))
   await db.delete(question).where(eq(question.id, testQuestionId))
-  await db.delete(course).where(eq(course.id, courseId))
-  await db.delete(department).where(eq(department.id, deptId))
-  await db.delete(university).where(eq(university.id, uniId))
-
-  const allUsers = [userA, userB, ...concurrentUsers]
-  for (const u of allUsers) {
-    await db.delete(user).where(eq(user.id, u.id))
+  await academic.cleanup()
+  for (const s of seededStudents) {
+    await s.cleanup()
   }
 })
 

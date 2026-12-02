@@ -2,49 +2,47 @@ import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import db from "../src/db/index.js"
-import { university, department, course } from "../src/db/schema/academic.js"
 import { courseMaterial } from "../src/db/schema/course-material.js"
 import { question } from "../src/db/schema/question.js"
 import { vote } from "../src/db/schema/vote.js"
-import { user as studentTable } from "../src/db/schema/auth.js"
 import { createSearch } from "../src/modules/search/index.js"
+import {
+  createTestScope,
+  seedAcademicHierarchy,
+  seedStudent,
+  type SeededAcademicHierarchy,
+  type SeededStudent,
+} from "./fixtures.js"
 
-const suffix = Date.now()
-const uniId = `uni_srch_mod_${suffix}`
-const deptId = `dept_srch_mod_${suffix}`
-const courseId = `course_srch_mod_${suffix}`
-const courseCode = `SM${String(suffix).slice(-4)}`
-const studentId = `stu_srch_mod_${suffix}`
-const materialId = `mat_srch_mod_${suffix}`
-const questionId = `q_srch_mod_${suffix}`
-const voteId = `v_srch_mod_${suffix}`
+const scope = createTestScope("srchmod")
+const suffix = scope.suffix
+let academic: SeededAcademicHierarchy
+let seededStudent: SeededStudent
+let courseId: string
+let studentId: string
+let student: { id: string; name: string }
+const materialId = scope.id("mat")
+const questionId = scope.id("q")
+const voteId = scope.id("v")
 
 const search = createSearch({ db })
-const student = { id: studentId, name: "Search Student" }
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `Search Mod Uni ${suffix}`,
+  academic = await seedAcademicHierarchy({
+    scope,
+    universityName: `Search Mod Uni ${suffix}`,
+    departmentName: `Search Mod Dept ${suffix}`,
+    courseName: `Compilers ${suffix}`,
+    courseCodeTag: "SM",
   })
-  await db.insert(department).values({
-    id: deptId,
-    name: `Search Mod Dept ${suffix}`,
-    universityId: uniId,
+  courseId = academic.courseId
+  seededStudent = await seedStudent({
+    scope,
+    label: "srchmod",
+    name: "Search Student",
   })
-  await db.insert(course).values({
-    id: courseId,
-    name: `Compilers ${suffix}`,
-    code: courseCode,
-    universityId: uniId,
-    departmentId: deptId,
-  })
-  await db.insert(studentTable).values({
-    id: studentId,
-    name: student.name,
-    email: `srch_mod_${suffix}@university.edu`,
-    emailVerified: true,
-  })
+  studentId = seededStudent.id
+  student = { id: seededStudent.id, name: seededStudent.name }
   await db.insert(courseMaterial).values({
     id: materialId,
     title: `Lexical Analysis ${suffix}`,
@@ -78,10 +76,8 @@ after(async () => {
   await db.delete(vote).where(eq(vote.id, voteId))
   await db.delete(question).where(eq(question.id, questionId))
   await db.delete(courseMaterial).where(eq(courseMaterial.id, materialId))
-  await db.delete(studentTable).where(eq(studentTable.id, studentId))
-  await db.delete(course).where(eq(course.id, courseId))
-  await db.delete(department).where(eq(department.id, deptId))
-  await db.delete(university).where(eq(university.id, uniId))
+  await seededStudent.cleanup()
+  await academic.cleanup()
 })
 
 test("searchMaterials finds matching course materials", async () => {
@@ -147,7 +143,7 @@ test("searchAll returns empty payload for blank query", async () => {
 
 test("searchAll aggregates counts and previews across all entities", async () => {
   const res = await search.searchAll({
-    query: courseCode,
+    query: academic.courseCode,
     type: "all",
     student,
   })
