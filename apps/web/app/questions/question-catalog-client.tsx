@@ -14,7 +14,7 @@ import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { VoteControls } from "@/components/vote-controls"
 import { useFilteredCatalog } from "@/hooks/use-filtered-catalog"
 import { client } from "@gibiverse/api-client"
-import type { Course, University } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 import { formatRelativeUploadDate } from "@/lib/formatters"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import {

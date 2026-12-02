@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Upload } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { UploadCourseMaterialWizard } from "@/components/upload-course-material-wizard"
-import type { Course, University } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 import { useSession } from "@/lib/auth-client"
 import {
   getUploadSignInHref,

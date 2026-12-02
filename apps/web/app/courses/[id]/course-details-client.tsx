@@ -18,6 +18,7 @@ import { Button } from "@gibiverse/ui/components/button"
 import { cn } from "@gibiverse/ui/lib/utils"
 import { formatBytes } from "@gibiverse/shared/utils"
 import { courseMaterialTypeOptions } from "@gibiverse/shared/types"
+import { courseMaterialDownloadUrl } from "@gibiverse/api-client"
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
 import { AskQuestionButton } from "@/components/ask-question-button"
 import {
@@ -321,7 +322,7 @@ export function CourseDetailsClient({
                           <span>Preview</span>
                         </Link>
                         <a
-                          href={`/api/course-materials/${mat.id}/download`}
+                          href={courseMaterialDownloadUrl(mat.id)}
                           className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           title="Download file"
                           download

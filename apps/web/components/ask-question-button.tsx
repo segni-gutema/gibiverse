@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { MessageSquarePlus } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { AskQuestionDialog } from "@/components/ask-question-dialog"
-import type { Course, University } from "@/app/courses/presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 import {
   ASK_QUESTION_PATH,
   getAskSignInHref,

@@ -39,15 +39,13 @@ import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { CourseMaterialTypeIcon } from "@/components/course-material-type-icon"
 import { VoteControls } from "@/components/vote-controls"
+import type { Course, Department, University } from "@gibiverse/shared/types"
 import {
   formatMaterialsCount,
   formatQuestionsCount,
   getAvailableDepartments,
   isDepartmentCompatibleWithUniversity,
-  type Course,
   type CourseSortOption,
-  type Department,
-  type University,
 } from "@/app/courses/presentation"
 import {
   courseMaterialTypeOptions,

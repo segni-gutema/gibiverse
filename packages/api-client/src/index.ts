@@ -25,5 +25,13 @@ export function createServerClient(
 
 export const client: Client = createClient()
 
+export function courseMaterialPreviewUrl(id: string): string {
+  return `/api/course-materials/${id}/preview`
+}
+
+export function courseMaterialDownloadUrl(id: string): string {
+  return `/api/course-materials/${id}/download`
+}
+
 export type { Client }
 export type { InferResponseType, InferRequestType } from "hono/client"

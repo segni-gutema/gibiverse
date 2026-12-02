@@ -1,9 +1,11 @@
 import type {
   Course,
-  CourseCardData,
+  CourseSummary,
   Department,
   University,
-} from "../app/courses/presentation.js"
+} from "@gibiverse/shared/types"
+
+type CourseCardData = CourseSummary
 
 export const SAMPLE_UNIVERSITIES: University[] = [
   { id: "uni_aau", name: "Addis Ababa University" },

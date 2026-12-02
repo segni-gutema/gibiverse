@@ -11,7 +11,7 @@ import {
   emptySearchResponse,
 } from "./presentation"
 import { SearchClient } from "./search-client"
-import type { Department, University, Course } from "@/app/courses/presentation"
+import type { Department, University, Course } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
