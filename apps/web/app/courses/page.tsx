@@ -1,5 +1,5 @@
 import { Library } from "lucide-react"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import { CourseDirectoryClient } from "./course-directory-client"
 import type { CourseSummary, Department, University } from "./presentation"
 
@@ -11,6 +11,7 @@ export default async function CoursesPage() {
   let courses: CourseSummary[] = []
 
   try {
+    const client = await getServerClient()
     const [univRes, deptRes, courseRes] = await Promise.all([
       client.api.universities.$get(),
       client.api.departments.$get({ query: {} }),

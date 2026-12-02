@@ -3,11 +3,13 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, Download } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { CourseMaterialPreview } from "@/components/course-material-preview"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
 import { resolvePreviewType, courseMaterialDownloadUrl } from "../presentation"
 import { formatBytes } from "@gibiverse/shared/utils"
+
+export const dynamic = "force-dynamic"
 
 type CourseMaterialPageProps = {
   params: Promise<{ id: string }>
@@ -25,6 +27,7 @@ export default async function CourseMaterialDetailPage({
   params,
 }: CourseMaterialPageProps) {
   const { id } = await params
+  const client = await getServerClient()
   const res = await client.api["course-materials"][":id"]
     .$get({
       param: { id },

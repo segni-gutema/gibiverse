@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import { CourseDetailsClient } from "./course-details-client"
 import type { Course, CourseDetailsData, University } from "../presentation"
 
@@ -17,6 +17,7 @@ export default async function CourseDetailsPage({
   let courses: Course[] = []
 
   try {
+    const client = await getServerClient()
     const courseRes = await client.api.courses[":id"].$get({ param: { id } })
 
     if (!courseRes.ok) {

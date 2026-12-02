@@ -1,5 +1,5 @@
 import { Search } from "lucide-react"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import {
   courseMaterialTypeSchema,
   searchSortSchema,
@@ -28,6 +28,7 @@ interface SearchPageProps {
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
+  const client = await getServerClient()
   const params = await searchParams
   const query = params.q?.trim() || ""
   const rawType = params.type?.trim()

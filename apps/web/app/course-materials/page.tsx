@@ -1,18 +1,22 @@
 import { BookOpen } from "lucide-react"
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
-import { client } from "@gibiverse/api-client"
+import { getServerClient } from "@/lib/server-api-client"
 import { CourseMaterialCatalogClient } from "./course-material-catalog-client"
 
+export const dynamic = "force-dynamic"
+
 export default async function CourseMaterialsPage() {
+  const client = await getServerClient()
   const [univRes, courseRes, materialsRes] = await Promise.all([
-    client.api.universities.$get(),
-    client.api.courses.$get({ query: {} }),
-    client.api["course-materials"].$get({ query: {} }),
+    client.api.universities.$get().catch(() => null),
+    client.api.courses.$get({ query: {} }).catch(() => null),
+    client.api["course-materials"].$get({ query: {} }).catch(() => null),
   ])
 
-  const universities = univRes.ok ? await univRes.json() : []
-  const courses = courseRes.ok ? await courseRes.json() : []
-  const courseMaterials = materialsRes.ok ? await materialsRes.json() : []
+  const universities = univRes && univRes.ok ? await univRes.json() : []
+  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
+  const courseMaterials =
+    materialsRes && materialsRes.ok ? await materialsRes.json() : []
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
