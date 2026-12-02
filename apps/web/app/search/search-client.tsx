@@ -1,15 +1,11 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   Search,
   BookOpen,
   MessageSquareQuote,
-  MessageCircle,
-  MessageSquare,
-  FileText,
   SlidersHorizontal,
   RotateCcw,
   GraduationCap,
@@ -17,7 +13,6 @@ import {
   ArrowRight,
   X,
 } from "lucide-react"
-import { cn } from "@gibiverse/ui/lib/utils"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { Input } from "@gibiverse/ui/components/input"
@@ -34,15 +29,13 @@ import {
   ToggleGroupItem,
 } from "@gibiverse/ui/components/toggle-group"
 import { client } from "@gibiverse/api-client"
-import { formatRelativeUploadDate } from "@/lib/formatters"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
-import { CourseMaterialTypeIcon } from "@/components/course-material-type-icon"
-import { VoteControls } from "@/components/vote-controls"
+import { CourseMaterialCard } from "@/components/course-material-card"
+import { QuestionCard } from "@/components/question-card"
+import { CourseCard } from "@/components/course-card"
 import type { Course, Department, University } from "@gibiverse/shared/types"
 import {
-  formatMaterialsCount,
-  formatQuestionsCount,
   getAvailableDepartments,
   isDepartmentCompatibleWithUniversity,
   type CourseSortOption,
@@ -1094,73 +1087,14 @@ function CourseMaterialGrid({
       className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
       data-testid="search-course-materials-grid"
     >
-      {courseMaterials.map((item) => {
-        const materialType = item.courseMaterialType ?? "other"
-        const typeLabel =
-          courseMaterialTypePillLabels[materialType as CourseMaterialType] ??
-          materialType
-
-        return (
-          <li key={item.id}>
-            <Link
-              href={`/course-materials/${item.id}`}
-              className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-all hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-              data-testid={`search-course-material-card-${item.id}`}
-            >
-              {/* Icon area matching /course-materials */}
-              <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-muted/50">
-                <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
-                  <CourseMaterialTypeIcon courseMaterialType={materialType} />
-                </div>
-              </div>
-
-              {/* Content matching /course-materials */}
-              <div className="flex flex-1 flex-col gap-2 p-4">
-                <h3 className="line-clamp-2 text-base font-semibold text-foreground transition-colors group-hover:text-primary">
-                  {item.title}
-                </h3>
-
-                <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  {item.universityName ? (
-                    <>
-                      <span className="truncate font-medium text-foreground/80">
-                        {item.universityName}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-muted-foreground/50"
-                      >
-                        ·
-                      </span>
-                    </>
-                  ) : null}
-                  <Badge
-                    variant="secondary"
-                    className="shrink-0 font-mono text-[11px]"
-                  >
-                    {item.courseCode}
-                  </Badge>
-                </div>
-
-                <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground">
-                  <Badge variant="outline" className="text-xs">
-                    {typeLabel}
-                  </Badge>
-                  <time
-                    dateTime={
-                      typeof item.createdAt === "string"
-                        ? item.createdAt
-                        : item.createdAt.toISOString()
-                    }
-                  >
-                    {formatRelativeUploadDate(item.createdAt)}
-                  </time>
-                </div>
-              </div>
-            </Link>
-          </li>
-        )
-      })}
+      {courseMaterials.map((item) => (
+        <li key={item.id}>
+          <CourseMaterialCard
+            material={item}
+            testId={`search-course-material-card-${item.id}`}
+          />
+        </li>
+      ))}
     </ul>
   )
 }
@@ -1173,87 +1107,10 @@ function QuestionGrid({ questions }: { questions: SearchResultQuestion[] }) {
     >
       {questions.map((item) => (
         <li key={item.id}>
-          <article
-            className="group flex gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-all hover:border-foreground/20 hover:shadow-md"
-            data-testid={`search-question-card-${item.id}`}
-          >
-            <div className="flex shrink-0 flex-col items-center justify-start pt-0.5">
-              <VoteControls
-                targetType="question"
-                targetId={item.id}
-                initialScore={item.voteScore}
-                initialStudentVote={item.studentVote}
-                orientation="vertical"
-                size="sm"
-              />
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  {item.universityName ? (
-                    <>
-                      <span className="truncate font-medium text-foreground/80">
-                        {item.universityName}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="text-muted-foreground/50"
-                      >
-                        ·
-                      </span>
-                    </>
-                  ) : null}
-                  <Badge variant="secondary" className="font-mono text-[11px]">
-                    {item.courseCode}
-                  </Badge>
-                </div>
-
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                    item.answerCount > 0
-                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                      : "bg-muted text-muted-foreground"
-                  )}
-                >
-                  <MessageCircle className="size-3.5" aria-hidden="true" />
-                  <span>
-                    {item.answerCount}{" "}
-                    {item.answerCount === 1 ? "answer" : "answers"}
-                  </span>
-                </span>
-              </div>
-
-              <h3 className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
-                <Link
-                  href={`/questions/${item.id}`}
-                  className="hover:underline"
-                >
-                  {item.title}
-                </Link>
-              </h3>
-
-              <p className="line-clamp-2 text-sm text-muted-foreground">
-                {item.body}
-              </p>
-
-              <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground/80">
-                  {item.studentName}
-                </span>
-                <time
-                  dateTime={
-                    typeof item.createdAt === "string"
-                      ? item.createdAt
-                      : item.createdAt.toISOString()
-                  }
-                >
-                  {formatRelativeUploadDate(item.createdAt)}
-                </time>
-              </div>
-            </div>
-          </article>
+          <QuestionCard
+            question={item}
+            testId={`search-question-card-${item.id}`}
+          />
         </li>
       ))}
     </ul>
@@ -1266,86 +1123,13 @@ function CourseGrid({ courses }: { courses: SearchResultCourse[] }) {
       className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
       data-testid="search-courses-grid"
     >
-      {courses.map((course) => {
-        const materialsMeta = formatMaterialsCount(course.materialsCount)
-        const questionsMeta = formatQuestionsCount(course.questionsCount)
-
-        return (
-          <Link
-            key={course.id}
-            href={`/courses/${course.id}`}
-            data-testid={`search-course-card-${course.code}`}
-            className="group relative flex cursor-pointer flex-col justify-between rounded-xl border border-border bg-card p-5 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-          >
-            <div>
-              {/* University & Department Badges */}
-              <div className="flex flex-wrap items-center gap-1.5 pb-3">
-                <Badge
-                  variant="secondary"
-                  className="max-w-[170px] truncate text-[11px] font-normal"
-                >
-                  {course.universityName}
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="max-w-[150px] truncate text-[11px] font-normal text-muted-foreground"
-                >
-                  {course.departmentName}
-                </Badge>
-              </div>
-
-              {/* Course Code & Name */}
-              <div className="space-y-1">
-                <h3 className="font-mono text-lg font-bold text-foreground transition-colors group-hover:text-primary">
-                  {course.code}
-                </h3>
-                <p className="line-clamp-2 text-sm font-medium text-foreground/90">
-                  {course.name}
-                </p>
-              </div>
-            </div>
-
-            {/* Stats & Activity Counters */}
-            <div className="mt-5 border-t border-border/60 pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Course Materials Counter */}
-                  <span
-                    data-testid="materials-counter"
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
-                      materialsMeta.isZero
-                        ? "bg-muted text-muted-foreground"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
-                    )}
-                  >
-                    <FileText className="size-3" />
-                    <span>{materialsMeta.label}</span>
-                  </span>
-
-                  {/* Q&A Counter */}
-                  <span
-                    data-testid="qa-counter"
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
-                      questionsMeta.isZero
-                        ? "bg-muted text-muted-foreground"
-                        : "border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-400"
-                    )}
-                  >
-                    <MessageSquare className="size-3" />
-                    <span>{questionsMeta.label}</span>
-                  </span>
-                </div>
-
-                <span className="flex items-center text-xs font-semibold text-primary transition-transform group-hover:translate-x-0.5">
-                  <ArrowRight className="size-3.5" />
-                </span>
-              </div>
-            </div>
-          </Link>
-        )
-      })}
+      {courses.map((course) => (
+        <CourseCard
+          key={course.id}
+          course={course}
+          testId={`search-course-card-${course.code}`}
+        />
+      ))}
     </div>
   )
 }

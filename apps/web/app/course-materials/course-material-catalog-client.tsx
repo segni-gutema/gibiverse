@@ -1,8 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import {
   ToggleGroup,
@@ -10,11 +8,10 @@ import {
 } from "@gibiverse/ui/components/toggle-group"
 import { client } from "@gibiverse/api-client"
 import type { Course, University } from "@gibiverse/shared/types"
-import { formatRelativeUploadDate } from "@/lib/formatters"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import { useFilteredCatalog } from "@/hooks/use-filtered-catalog"
 import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
-import { CourseMaterialTypeIcon } from "@/components/course-material-type-icon"
+import { CourseMaterialCard } from "@/components/course-material-card"
 import {
   catalogEmptyState,
   hasActiveCatalogFilters,
@@ -24,7 +21,6 @@ import {
 import {
   courseMaterialTypeOptions,
   courseMaterialTypePillLabels,
-  type CourseMaterialType,
 } from "@gibiverse/shared/types"
 
 const ALL_TYPE_KEY = "__all_types__"
@@ -131,71 +127,7 @@ export function CourseMaterialCatalogClient({
           >
             {courseMaterials.map((material) => (
               <li key={material.id}>
-                <Link
-                  href={`/course-materials/${material.id}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-all hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  data-testid={`course-material-card-${material.id}`}
-                >
-                  {/* Icon */}
-                  <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-muted/50">
-                    <div className="flex h-full w-full items-center justify-center transition-transform duration-300 group-hover:scale-105">
-                      <CourseMaterialTypeIcon
-                        courseMaterialType={
-                          material.courseMaterialType ?? "other"
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  {/* Content: Title, University + Course Code, Type (left) + Date (right) */}
-                  <div className="flex flex-1 flex-col gap-2 p-4">
-                    {/* Title */}
-                    <h3 className="line-clamp-2 text-base font-semibold text-foreground transition-colors group-hover:text-primary">
-                      {material.title}
-                    </h3>
-
-                    {/* University name + Course code on the same line */}
-                    <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      {material.universityName ? (
-                        <>
-                          <span className="truncate font-medium text-foreground/80">
-                            {material.universityName}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="text-muted-foreground/50"
-                          >
-                            ·
-                          </span>
-                        </>
-                      ) : null}
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 font-mono text-[11px]"
-                      >
-                        {material.courseCode}
-                      </Badge>
-                    </div>
-
-                    {/* Type on left + Upload date on right */}
-                    <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground">
-                      <Badge variant="outline" className="text-xs">
-                        {courseMaterialTypePillLabels[
-                          material.courseMaterialType as CourseMaterialType
-                        ] ?? material.courseMaterialType}
-                      </Badge>
-                      <time
-                        dateTime={
-                          typeof material.createdAt === "string"
-                            ? material.createdAt
-                            : material.createdAt.toISOString()
-                        }
-                      >
-                        {formatRelativeUploadDate(material.createdAt)}
-                      </time>
-                    </div>
-                  </div>
-                </Link>
+                <CourseMaterialCard material={material} />
               </li>
             ))}
           </ul>

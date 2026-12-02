@@ -1,21 +1,16 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { MessageCircle } from "lucide-react"
-import { cn } from "@gibiverse/ui/lib/utils"
-import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@gibiverse/ui/components/toggle-group"
 import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
-import { VoteControls } from "@/components/vote-controls"
+import { QuestionCard } from "@/components/question-card"
 import { useFilteredCatalog } from "@/hooks/use-filtered-catalog"
 import { client } from "@gibiverse/api-client"
 import type { Course, University } from "@gibiverse/shared/types"
-import { formatRelativeUploadDate } from "@/lib/formatters"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import {
   hasActiveQuestionFilters,
@@ -177,110 +172,23 @@ export function QuestionCatalogClient({
             className="flex max-w-4xl flex-col gap-4"
             data-testid="questions-grid"
           >
-            {questions.map((question) => (
-              <li key={question.id}>
-                <QuestionCard
-                  question={question}
-                  courses={courses}
-                  universities={universities}
-                />
-              </li>
-            ))}
+            {questions.map((question) => {
+              const course = courses?.find((c) => c.id === question.courseId)
+              const universityName = course
+                ? universities?.find((u) => u.id === course.universityId)?.name
+                : null
+              return (
+                <li key={question.id}>
+                  <QuestionCard
+                    question={question}
+                    universityName={universityName}
+                  />
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
     </div>
-  )
-}
-
-function QuestionCard({
-  question,
-  courses,
-  universities,
-}: {
-  question: CatalogQuestion
-  courses?: Course[]
-  universities?: University[]
-}) {
-  const course = courses?.find((c) => c.id === question.courseId)
-  const universityName = course
-    ? universities?.find((u) => u.id === course.universityId)?.name
-    : null
-
-  return (
-    <article
-      className="group flex gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-all hover:border-foreground/20 hover:shadow-md"
-      data-testid={`question-card-${question.id}`}
-    >
-      <div className="flex shrink-0 flex-col items-center justify-start pt-0.5">
-        <VoteControls
-          targetType="question"
-          targetId={question.id}
-          initialScore={question.voteScore}
-          initialStudentVote={question.studentVote}
-          orientation="vertical"
-          size="sm"
-        />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            {universityName ? (
-              <>
-                <span className="truncate font-medium text-foreground/80">
-                  {universityName}
-                </span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
-                  ·
-                </span>
-              </>
-            ) : null}
-            <Badge variant="secondary" className="font-mono text-[11px]">
-              {question.courseCode}
-            </Badge>
-          </div>
-
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-              question.answerCount > 0
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <MessageCircle className="size-3.5" aria-hidden="true" />
-            <span>
-              {question.answerCount}{" "}
-              {question.answerCount === 1 ? "answer" : "answers"}
-            </span>
-          </span>
-        </div>
-
-        <h3 className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
-          <Link href={`/questions/${question.id}`} className="hover:underline">
-            {question.title}
-          </Link>
-        </h3>
-
-        <p className="line-clamp-2 text-sm text-muted-foreground">
-          {question.body}
-        </p>
-
-        <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/80">
-            {question.studentName}
-          </span>
-          <time
-            dateTime={
-              typeof question.createdAt === "string"
-                ? question.createdAt
-                : question.createdAt.toISOString()
-            }
-          >
-            {formatRelativeUploadDate(question.createdAt)}
-          </time>
-        </div>
-      </div>
-    </article>
   )
 }
