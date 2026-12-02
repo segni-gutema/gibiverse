@@ -1,5 +1,19 @@
 # Database-level serialization and toggle semantics for polymorphic voting
 
-Polymorphic voting on questions and answers is persisted in a unified database table using atomic upsert and toggle semantics inside a transaction.
+Date: 2026-11-18
+Status: Accepted
 
-Instead of managing in-memory vote counters, distributed Redis locks, or trusting client-side arithmetic, votes are recorded as unique `(student_id, target_type, target_id)` rows with values of `+1` or `-1`. Casting the same vote removes it (toggle to neutral), while reversing a vote updates the value. Vote scores are derived or atomically aggregated in SQL, preventing race conditions, double-voting, and score desynchronization under concurrent requests from the same student.
+## Context
+
+Polymorphic **Vote** actions on **Question** and **Answer** records must remain consistent under concurrent requests from the same **Student** without relying on in-memory counters, distributed Redis locks, or client-side arithmetic.
+
+## Decision
+
+- Persist votes in a unified `vote` table with a unique `(student_id, target_type, target_id)` constraint and values of `+1` or `-1`.
+- Execute vote upsert and toggle semantics inside a database transaction: casting the same vote removes it (toggle to neutral), while reversing a vote updates the value.
+- Derive or atomically aggregate vote scores in SQL.
+
+## Consequences
+
+- Prevents race conditions, double-voting, and score desynchronization under concurrent requests.
+- Keeps voting state authoritative in PostgreSQL with no external locking infrastructure.

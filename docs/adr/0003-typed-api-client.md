@@ -1,5 +1,18 @@
 # Typed RPC client via @gibiverse/api-client and Hono hc
 
-Ad-hoc `fetch` wrappers scattered across `apps/web/lib` are unified under the `@gibiverse/api-client` package, built on Hono's `hc` RPC client that binds directly to the API type definitions.
+Date: 2026-11-18
+Status: Accepted
 
-This provides end-to-end type safety for route URLs, URL path parameters, request JSON bodies, and responses in Next.js pages and components. Type mismatches and route deprecations are caught at compile time during `pnpm typecheck` rather than failing silently at runtime, eliminating the need for manual endpoint typings or intermediate OpenAPI code-generation build steps.
+## Context
+
+Ad-hoc `fetch` wrappers scattered across `apps/web/lib` lacked compile-time guarantees for route URLs, path parameters, request bodies, and response shapes, allowing backend changes to break frontend callers silently at runtime.
+
+## Decision
+
+- Unify API calls under `@gibiverse/api-client` (`packages/api-client`), built on Hono's `hc` RPC client bound directly to `apps/api` route type definitions.
+
+## Consequences
+
+- End-to-end type safety for route URLs, path parameters, request JSON bodies, and responses in Next.js pages and components.
+- Type mismatches and route changes are caught at compile time during `pnpm typecheck`.
+- Eliminates manual endpoint typings and intermediate OpenAPI code-generation build steps.

@@ -1,6 +1,6 @@
 # Coding Standards
 
-Project conventions and environment boundaries for implementation and `code-review`. Tooling (`eslint`, `prettier`, `tsc`, `check-glossary`) enforces formatting, types, and glossary vocabulary; this guide covers judgement calls and repo-specific gotchas.
+Project conventions and environment boundaries for implementation and `code-review`. Tooling (`eslint`, `prettier`, `tsc`, `check-glossary`) enforces formatting, types, and glossary vocabulary; this guide covers judgement calls and repo-specific gotchas. See `docs/architecture.md` for the cross-workspace request lifecycle and vertical-slice checklist.
 
 ## UI Components: Base UI, not Radix
 
@@ -15,6 +15,7 @@ Workspace test suites (`@gibiverse/web`, `@gibiverse/api`, `@gibiverse/shared`) 
 
 - Write tests using `node:test` (`describe`, `it`) and `node:assert/strict`.
 - Run single files with `node --import tsx --test <path>` or workspace suites via `pnpm --filter <pkg> test`; do not introduce Vitest, Jest, or Playwright.
+- Run API tests against a local Docker PostgreSQL database with `pnpm --filter @gibiverse/api db:test:start`, `pnpm --filter @gibiverse/api test:local`, and `pnpm --filter @gibiverse/api db:test:stop`.
 
 ## UI Visual Verification
 

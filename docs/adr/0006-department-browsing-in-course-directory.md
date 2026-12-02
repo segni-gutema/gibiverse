@@ -1,7 +1,18 @@
 # Department browsing in course directory and dedicated course details hub
 
-Department filtering and grouping are restored as student-facing discovery dimensions in the Course Directory (`/courses`), while fast-action creation pickers remain direct University-to-Course per ADR 0005.
+Date: 2026-11-24
+Status: Accepted
 
-Students browsing the academic catalog often think in terms of their major or field of study (e.g. Computer Science, Mathematics, Electrical Engineering). To reduce friction when exploring courses, `/courses` provides cascading University and Department dropdown selectors alongside instant text search and sorting controls. Selecting a University scopes available Department options, and changing University auto-resets incompatible selections.
+## Context
 
-Creation pickers (e.g. Upload Course Material wizard and Ask Question dialog) retain the direct University-to-Course flow established in ADR 0005 to avoid unnecessary form steps during quick contributions. When initiated from a dedicated Course Details page (`/courses/[id]`), both University and Course are automatically pre-selected.
+Students browsing the academic catalog often think in terms of their major or field of study (e.g., Computer Science, Mathematics, Electrical Engineering). While ADR 0005 removed **Department** from quick-action creation pickers, hiding **Department** from catalog discovery made exploring courses harder.
+
+## Decision
+
+- Restore **Department** filtering and grouping in the **Course** Directory (`/courses`) with cascading **University** and **Department** selectors, text search, and sorting controls.
+- Keep quick-action creation pickers (Upload **Course Material** and Ask **Question**) as direct **University**-to-**Course** flows per ADR 0005, and auto-select both when initiated from a **Course** Details page (`/courses/[id]`).
+
+## Consequences
+
+- Students can browse and filter courses by **Department** without slowing down quick contributions.
+- Selecting a **University** in `/courses` scopes available **Department** options and resets incompatible selections.

@@ -1,21 +1,79 @@
-# shadcn/ui monorepo template
+# Gibiverse
 
-This is a Next.js monorepo template with shadcn/ui.
+Academic course material-sharing and Q&A platform for university students.
 
-## Adding components
+## Workspaces
 
-To add components to your app, run the following command at the root of your `web` app:
+- `apps/web` (`@gibiverse/web`) — Next.js App Router frontend, Better Auth session proxy, and UI pages.
+- `apps/api` (`@gibiverse/api`) — Hono HTTP API, Better Auth server, domain modules, Drizzle ORM schema, and storage.
+- `packages/shared` (`@gibiverse/shared`) — Live-TypeScript domain types, Zod validators, and shared utilities.
+- `packages/api-client` (`@gibiverse/api-client`) — Typed Hono `hc` RPC client consumed by `@gibiverse/web`.
+- `packages/ui` (`@gibiverse/ui`) — Shared shadcn (`base-nova` / `@base-ui/react`) UI components.
+- `packages/eslint-config` (`@gibiverse/eslint-config`) — Shared ESLint configuration.
+- `packages/typescript-config` (`@gibiverse/typescript-config`) — Shared `tsconfig` bases.
+
+## Prerequisites
+
+- **Node.js** `>=20.9.0`
+- **pnpm** `11.25.0`
+- **PostgreSQL** (local instance or Docker for the local test database)
+
+## Local Setup
+
+1. Install dependencies:
+
+   ```bash
+   pnpm install
+   ```
+
+2. Copy environment templates for each app:
+
+   ```bash
+   cp apps/api/.env.example apps/api/.env
+   cp apps/web/.env.example apps/web/.env
+   ```
+
+   See the root `.env.example` for a full reference of all variables.
+
+3. Push the Drizzle schema and seed the database:
+
+   ```bash
+   pnpm --filter @gibiverse/api db:push
+   pnpm --filter @gibiverse/api db:seed
+   ```
+
+4. Start the development servers (Next.js on `http://localhost:3000`, Hono API on `http://localhost:8787`):
+
+   ```bash
+   pnpm dev
+   ```
+
+## Verification & Testing
+
+Run checks across all workspaces:
 
 ```bash
-pnpm dlx shadcn@latest add button -c apps/web
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm check-glossary
 ```
 
-This will place the ui components in the `packages/ui/src/components` directory.
+Run tests:
 
-## Using components
+```bash
+# All workspace tests
+pnpm test
 
-To use the components in your app, import them from the `ui` package.
-
-```tsx
-import { Button } from "@gibiverse/ui/components/button";
+# API tests against a local Docker PostgreSQL instance
+pnpm --filter @gibiverse/api db:test:start
+pnpm --filter @gibiverse/api test:local
+pnpm --filter @gibiverse/api db:test:stop
 ```
+
+## Documentation
+
+- [Architecture & Vertical-Slice Guide](docs/architecture.md)
+- [Domain Glossary](GLOSSARY.md)
+- [Architecture Decision Records](docs/adr/)
+- [Coding Standards](CODING_STANDARDS.md)
