@@ -33,12 +33,10 @@ export function CourseMaterialCatalogClient({
   universities,
   courses,
   initialCourseMaterials,
-  universityName = null,
 }: {
   universities: University[]
   courses: Course[]
   initialCourseMaterials: CatalogCourseMaterial[]
-  universityName?: string | null
 }) {
   const {
     data: courseMaterials,
@@ -158,10 +156,10 @@ export function CourseMaterialCatalogClient({
 
                     {/* University name + Course code on the same line */}
                     <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      {universityName ? (
+                      {material.universityName ? (
                         <>
                           <span className="truncate font-medium text-foreground/80">
-                            {universityName}
+                            {material.universityName}
                           </span>
                           <span
                             aria-hidden="true"

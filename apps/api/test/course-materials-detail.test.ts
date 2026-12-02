@@ -100,6 +100,8 @@ test("GET /api/course-materials/:id returns course material detail metadata", as
     courseCode: string
     courseName: string
     universityId: string
+    universityName: string
+    departmentName: string
     studentId: string
     studentName: string
   }
@@ -116,6 +118,8 @@ test("GET /api/course-materials/:id returns course material detail metadata", as
   assert.strictEqual(body.courseCode, courseCode)
   assert.strictEqual(body.courseName, courseName)
   assert.strictEqual(body.universityId, uniId)
+  assert.strictEqual(body.universityName, `Detail Uni ${scope.suffix}`)
+  assert.strictEqual(body.departmentName, `Detail Dept ${scope.suffix}`)
   assert.strictEqual(body.studentId, studentId)
   assert.strictEqual(body.studentName, studentName)
 })

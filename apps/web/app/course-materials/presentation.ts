@@ -21,10 +21,9 @@ export type CourseMaterialEmptyState = {
 
 export type CatalogCourseMaterial = Omit<
   CourseMaterialSummary,
-  "universityName" | "courseMaterialType"
+  "courseMaterialType"
 > & {
   courseMaterialType: CourseMaterialType | string
-  universityName?: string
 }
 
 export function hasActiveCatalogFilters(
@@ -82,7 +81,9 @@ export type CourseMaterialDetail = {
   courseId: string
   courseCode: string
   courseName: string
-  universityId?: string
+  universityId: string
+  universityName: string
+  departmentName: string
   studentId: string
   studentName: string
 }
