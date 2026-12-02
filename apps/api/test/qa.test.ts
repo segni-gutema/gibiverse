@@ -2,68 +2,59 @@ import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import db from "../src/db/index.js"
-import { university, department, course } from "../src/db/schema/academic.js"
-import { user as studentTable } from "../src/db/schema/auth.js"
 import { question, answer } from "../src/db/schema/question.js"
 import { vote } from "../src/db/schema/vote.js"
 import { createQa } from "../src/modules/qa/index.js"
+import {
+  createTestScope,
+  seedAcademicHierarchy,
+  seedStudent,
+  type SeededAcademicHierarchy,
+  type SeededStudent,
+} from "./fixtures.js"
 
-const suffix = Date.now()
-const uniId = `uni_qa_${suffix}`
-const deptId = `dept_qa_${suffix}`
-const courseId = `course_qa_${suffix}`
-const courseCode = `QA${String(suffix).slice(-3)}`
-const authorId = `stu_qa_author_${suffix}`
-const respondentId = `stu_qa_resp_${suffix}`
+const scope = createTestScope("qa")
+let academic: SeededAcademicHierarchy
+let seededAuthor: SeededStudent
+let seededRespondent: SeededStudent
+let courseId: string
+let author: { id: string; name: string }
+let respondent: { id: string; name: string }
 
 const qa = createQa({ db })
-const author = { id: authorId, name: "QA Author" }
-const respondent = { id: respondentId, name: "QA Respondent" }
 
 const createdQuestionIds: string[] = []
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `QA Uni ${suffix}`,
+  academic = await seedAcademicHierarchy({
+    scope,
+    universityName: `QA Uni ${scope.suffix}`,
+    departmentName: `QA Dept ${scope.suffix}`,
+    courseName: "QA Course",
+    courseCodeTag: "QA",
   })
-  await db.insert(department).values({
-    id: deptId,
-    name: `QA Dept ${suffix}`,
-    universityId: uniId,
+  courseId = academic.courseId
+  seededAuthor = await seedStudent({
+    scope,
+    label: "author",
+    name: "QA Author",
   })
-  await db.insert(course).values({
-    id: courseId,
-    name: "QA Course",
-    code: courseCode,
-    universityId: uniId,
-    departmentId: deptId,
+  seededRespondent = await seedStudent({
+    scope,
+    label: "resp",
+    name: "QA Respondent",
   })
-  await db.insert(studentTable).values([
-    {
-      id: authorId,
-      name: author.name,
-      email: `qa_author_${suffix}@university.edu`,
-      emailVerified: true,
-    },
-    {
-      id: respondentId,
-      name: respondent.name,
-      email: `qa_resp_${suffix}@university.edu`,
-      emailVerified: true,
-    },
-  ])
+  author = { id: seededAuthor.id, name: seededAuthor.name }
+  respondent = { id: seededRespondent.id, name: seededRespondent.name }
 })
 
 after(async () => {
   for (const id of createdQuestionIds) {
     await db.delete(question).where(eq(question.id, id))
   }
-  await db.delete(studentTable).where(eq(studentTable.id, authorId))
-  await db.delete(studentTable).where(eq(studentTable.id, respondentId))
-  await db.delete(course).where(eq(course.id, courseId))
-  await db.delete(department).where(eq(department.id, deptId))
-  await db.delete(university).where(eq(university.id, uniId))
+  await seededAuthor.cleanup()
+  await seededRespondent.cleanup()
+  await academic.cleanup()
 })
 
 test("ask creates a Question for a Course", async () => {
@@ -81,7 +72,7 @@ test("ask creates a Question for a Course", async () => {
   assert.equal(result.data.title, "What is a binary search tree?")
   assert.equal(result.data.body, "Looking for a clear definition.")
   assert.equal(result.data.courseId, courseId)
-  assert.equal(result.data.userId, authorId)
+  assert.equal(result.data.userId, author.id)
 })
 
 test("ask rejects empty title, body, or course", async () => {
@@ -124,8 +115,8 @@ test("list returns Questions for a Course and enriches student Vote", async () =
   createdQuestionIds.push(asked.data.id)
 
   await db.insert(vote).values({
-    id: `vote_qa_${suffix}`,
-    userId: respondentId,
+    id: `vote_qa_${scope.suffix}`,
+    userId: respondent.id,
     targetType: "question",
     targetId: asked.data.id,
     value: 1,
@@ -151,7 +142,7 @@ test("list returns Questions for a Course and enriches student Vote", async () =
   assert.ok(voted)
   assert.equal(voted.studentVote, 1)
 
-  await db.delete(vote).where(eq(vote.id, `vote_qa_${suffix}`))
+  await db.delete(vote).where(eq(vote.id, `vote_qa_${scope.suffix}`))
 })
 
 test("get returns Question with Answers and Accepted Answer flag", async () => {
@@ -232,7 +223,7 @@ test("answer increments answerCount and rejects empty body", async () => {
   assert.equal(posted.ok, true)
   if (!posted.ok) return
   assert.equal(posted.data.isAccepted, false)
-  assert.equal(posted.data.studentId, respondentId)
+  assert.equal(posted.data.studentId, respondent.id)
 
   const [row] = await db
     .select({ answerCount: question.answerCount })

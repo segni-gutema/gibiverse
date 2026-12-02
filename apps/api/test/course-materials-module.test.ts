@@ -2,94 +2,26 @@ import test, { after, before } from "node:test"
 import assert from "node:assert/strict"
 import { eq } from "drizzle-orm"
 import db from "../src/db/index.js"
-import { university, department, course } from "../src/db/schema/academic.js"
-import { user as studentTable } from "../src/db/schema/auth.js"
 import { courseMaterial } from "../src/db/schema/course-material.js"
 import { createCourseMaterials } from "../src/modules/course-materials/index.js"
-import type { StorageProvider } from "../src/storage/types.js"
-
-// ---------------------------------------------------------------------------
-// In-memory StorageProvider adapter for tests
-// ---------------------------------------------------------------------------
-
-class InMemoryStorage implements StorageProvider {
-  private store = new Map<string, { data: Buffer; contentType: string }>()
-
-  async put(
-    key: string,
-    data: Buffer | ReadableStream<Uint8Array>,
-    opts?: { contentType?: string }
-  ) {
-    const buffer = Buffer.isBuffer(data)
-      ? data
-      : await this.streamToBuffer(data)
-    this.store.set(key, {
-      data: buffer,
-      contentType: opts?.contentType ?? "application/octet-stream",
-    })
-    return { key, size: buffer.byteLength }
-  }
-
-  async get(key: string) {
-    const entry = this.store.get(key)
-    if (!entry) return null
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(new Uint8Array(entry.data))
-        controller.close()
-      },
-    })
-    return {
-      stream,
-      contentType: entry.contentType,
-      size: entry.data.byteLength,
-    }
-  }
-
-  async delete(key: string) {
-    this.store.delete(key)
-  }
-
-  async exists(key: string) {
-    return this.store.has(key)
-  }
-
-  async getUrl(
-    key: string,
-    opts?: { expiresIn?: number; disposition?: "inline" | "attachment" }
-  ) {
-    return `/fake/${key}?disposition=${opts?.disposition ?? "inline"}`
-  }
-
-  has(key: string) {
-    return this.store.has(key)
-  }
-
-  private async streamToBuffer(
-    stream: ReadableStream<Uint8Array>
-  ): Promise<Buffer> {
-    const reader = stream.getReader()
-    const chunks: Uint8Array[] = []
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      chunks.push(value)
-    }
-    return Buffer.concat(chunks.map((c) => Buffer.from(c)))
-  }
-}
+import {
+  InMemoryStorage,
+  createTestScope,
+  seedAcademicHierarchy,
+  seedStudent,
+  type SeededAcademicHierarchy,
+  type SeededStudent,
+} from "./fixtures.js"
 
 // ---------------------------------------------------------------------------
 // Test fixtures
 // ---------------------------------------------------------------------------
 
-const suffix = Date.now()
-const uniId = `uni_cmmod_${suffix}`
-const deptId = `dept_cmmod_${suffix}`
-const courseId = `course_cmmod_${suffix}`
-const courseCode = `CM${String(suffix).slice(-3)}`
-const studentId = `stu_cmmod_${suffix}`
-const student = { id: studentId, name: "Course Material Author" }
+const scope = createTestScope("cmmod")
+let academic: SeededAcademicHierarchy
+let seededStudent: SeededStudent
+let courseId: string
+let student: { id: string; name: string }
 
 const storage = new InMemoryStorage()
 const courseMaterials = createCourseMaterials({ db, storage })
@@ -114,38 +46,28 @@ function pdfFile(
 }
 
 before(async () => {
-  await db.insert(university).values({
-    id: uniId,
-    name: `CmModule Uni ${suffix}`,
+  academic = await seedAcademicHierarchy({
+    scope,
+    universityName: `CmModule Uni ${scope.suffix}`,
+    departmentName: `CmModule Dept ${scope.suffix}`,
+    courseName: "CmModule Course",
+    courseCodeTag: "CM",
   })
-  await db.insert(department).values({
-    id: deptId,
-    name: `CmModule Dept ${suffix}`,
-    universityId: uniId,
+  courseId = academic.courseId
+  seededStudent = await seedStudent({
+    scope,
+    label: "cmmod",
+    name: "Course Material Author",
   })
-  await db.insert(course).values({
-    id: courseId,
-    name: "CmModule Course",
-    code: courseCode,
-    universityId: uniId,
-    departmentId: deptId,
-  })
-  await db.insert(studentTable).values({
-    id: studentId,
-    name: student.name,
-    email: `cmmod_${suffix}@university.edu`,
-    emailVerified: true,
-  })
+  student = { id: seededStudent.id, name: seededStudent.name }
 })
 
 after(async () => {
   for (const id of createdMaterialIds) {
     await db.delete(courseMaterial).where(eq(courseMaterial.id, id))
   }
-  await db.delete(studentTable).where(eq(studentTable.id, studentId))
-  await db.delete(course).where(eq(course.id, courseId))
-  await db.delete(department).where(eq(department.id, deptId))
-  await db.delete(university).where(eq(university.id, uniId))
+  await seededStudent.cleanup()
+  await academic.cleanup()
 })
 
 // ---------------------------------------------------------------------------
@@ -338,7 +260,7 @@ test("get returns Course Material detail with Course and Student", async () => {
   assert.equal(detail.data.courseMaterialType, "slides")
   assert.equal(detail.data.academicPeriod, "2024/2025 semester 2")
   assert.equal(detail.data.courseId, courseId)
-  assert.equal(detail.data.courseCode, courseCode)
+  assert.equal(detail.data.courseCode, academic.courseCode)
   assert.equal(detail.data.studentId, student.id)
   assert.equal(detail.data.studentName, student.name)
 })
@@ -379,7 +301,7 @@ test("stream returns file content from storage for new course-materials path", a
 
 test("stream resolves existing legacy resources/ storage paths with zero data loss", async () => {
   // Directly insert a record pointing to a legacy resources/{id}/... path
-  const legacyId = `legacy_res_${suffix}`
+  const legacyId = `legacy_res_${scope.suffix}`
   const legacyPath = `resources/${legacyId}/legacy.pdf`
   const content = Buffer.from("%PDF-1.4 legacy resource content")
   await storage.put(legacyPath, content, {
@@ -390,7 +312,7 @@ test("stream resolves existing legacy resources/ storage paths with zero data lo
     id: legacyId,
     title: "Legacy Stored Resource",
     courseId,
-    userId: studentId,
+    userId: student.id,
     courseMaterialType: "notes",
     academicPeriod: "2023/2024 semester 1",
     filePath: legacyPath,

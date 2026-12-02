@@ -118,11 +118,17 @@ export const domainRules: GlossaryRule[] = [
   { pattern: /\bratings?\b/i, avoid: "rating(s)", preferred: "vote(s)" },
 ]
 
-// Target directories for domain terminology checks
+// Target directories for domain terminology checks.
+// Note: `apps/api/src/db/schema/auth.ts` is intentionally excluded because
+// Better Auth requires its canonical `user`/`account`/`session` schema boundary.
 const scanDirs = [
   path.join(rootDir, "apps/web/app"),
   path.join(rootDir, "apps/web/components"),
+  path.join(rootDir, "apps/web/lib"),
+  path.join(rootDir, "apps/web/hooks"),
   path.join(rootDir, "apps/api/src/routes"),
+  path.join(rootDir, "apps/api/src/modules"),
+  path.join(rootDir, "packages/shared/src"),
 ]
 
 // Allowed exceptions (e.g. third-party library names, raw markdown components)

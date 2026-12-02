@@ -6,6 +6,8 @@ import { eq } from "drizzle-orm"
 import { app } from "../src/app.js"
 import db from "../src/db/index.js"
 import { course, department, university } from "../src/db/schema/academic.js"
+import { user as studentTable } from "../src/db/schema/auth.js"
+import type { StorageProvider } from "../src/storage/types.js"
 
 let scopeCounter = 0
 
@@ -150,5 +152,106 @@ export async function createTempStorageEnv(
       }
       await rm(storageDir, { recursive: true, force: true })
     },
+  }
+}
+
+export interface SeededStudent {
+  id: string
+  name: string
+  email: string
+  cleanup: () => Promise<void>
+}
+
+export async function seedStudent(options: {
+  scope: TestScope
+  label?: string
+  name?: string
+}): Promise<SeededStudent> {
+  const label = options.label ?? "student"
+  const id = options.scope.id(label)
+  const name = options.name ?? `Test Student ${label}`
+  const email = `${id}@university.edu`
+
+  await db.insert(studentTable).values({
+    id,
+    name,
+    email,
+    emailVerified: true,
+  })
+
+  return {
+    id,
+    name,
+    email,
+    cleanup: async () => {
+      await db.delete(studentTable).where(eq(studentTable.id, id))
+    },
+  }
+}
+
+export class InMemoryStorage implements StorageProvider {
+  private store = new Map<string, { data: Buffer; contentType: string }>()
+
+  async put(
+    key: string,
+    data: Buffer | ReadableStream<Uint8Array>,
+    opts?: { contentType?: string }
+  ) {
+    const buffer = Buffer.isBuffer(data)
+      ? data
+      : await this.streamToBuffer(data)
+    this.store.set(key, {
+      data: buffer,
+      contentType: opts?.contentType ?? "application/octet-stream",
+    })
+    return { key, size: buffer.byteLength }
+  }
+
+  async get(key: string) {
+    const entry = this.store.get(key)
+    if (!entry) return null
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(entry.data))
+        controller.close()
+      },
+    })
+    return {
+      stream,
+      contentType: entry.contentType,
+      size: entry.data.byteLength,
+    }
+  }
+
+  async delete(key: string) {
+    this.store.delete(key)
+  }
+
+  async exists(key: string) {
+    return this.store.has(key)
+  }
+
+  async getUrl(
+    key: string,
+    opts?: { expiresIn?: number; disposition?: "inline" | "attachment" }
+  ) {
+    return `/fake/${key}?disposition=${opts?.disposition ?? "inline"}`
+  }
+
+  has(key: string) {
+    return this.store.has(key)
+  }
+
+  private async streamToBuffer(
+    stream: ReadableStream<Uint8Array>
+  ): Promise<Buffer> {
+    const reader = stream.getReader()
+    const chunks: Uint8Array[] = []
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+    }
+    return Buffer.concat(chunks.map((c) => Buffer.from(c)))
   }
 }
