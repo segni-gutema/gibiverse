@@ -76,4 +76,4 @@ pnpm --filter @gibiverse/api db:test:stop
 - [Architecture & Vertical-Slice Guide](docs/architecture.md)
 - [Domain Glossary](GLOSSARY.md)
 - [Architecture Decision Records](docs/adr/)
-- [Coding Standards](CODING_STANDARDS.md)
+- [Coding Standards](docs/code-standards.md)
