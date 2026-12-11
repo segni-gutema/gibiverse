@@ -32,3 +32,14 @@ Rules for database changes:
 - When renaming columns or changing column types, use the interactive decision guide in the `drizzle` skill to prevent dropping existing columns and losing local data.
 - NEVER run `push` against staging or production environments.
 <!-- END:database-and-migration-agent-rules -->
+
+## Hono CLI (Project Notes)
+
+Run Hono CLI commands from `apps/api` using `src/app.ts` (which exports the Hono app without starting the Node server) and mark `pg` and `dotenv` as external:
+
+```bash
+pnpm --filter @gibiverse/api exec hono --help
+cd apps/api
+pnpm exec hono routes -e pg -e dotenv src/app.ts
+pnpm exec hono request -e pg -e dotenv / src/app.ts
+```

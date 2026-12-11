@@ -39,6 +39,7 @@
   "devDependencies": {
     "@gibiverse/eslint-config": "workspace:*",
     "@gibiverse/typescript-config": "workspace:*",
+    "@hono/cli": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",

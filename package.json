@@ -26,7 +26,7 @@
   },
   "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22.12.0"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm turbo lint typecheck format:check && pnpm check-glossary"

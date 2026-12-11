@@ -85,3 +85,4 @@ if (!env.isProduction) {
 }
 
 export { requireAuth, optionalAuth }
+export default app
