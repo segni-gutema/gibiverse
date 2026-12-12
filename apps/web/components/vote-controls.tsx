@@ -45,6 +45,7 @@ export function VoteControls({
     normalizeVote(initialVote)
   )
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [voteError, setVoteError] = React.useState<string | null>(null)
 
   // Keep internal state in sync if parent props change
   const [prevInitialScore, setPrevInitialScore] = React.useState(initialScore)
@@ -75,6 +76,8 @@ export function VoteControls({
 
     if (isSubmitting) return
 
+    setVoteError(null)
+
     const { nextVote, scoreDelta } = calculateVoteTransition(
       activeVote,
       clickedValue
@@ -98,18 +101,33 @@ export function VoteControls({
         },
       })
       if (!apiRes.ok) {
-        throw new Error("Vote failed")
+        const errorBody = await apiRes.json().catch(() => null)
+        const serverMessage =
+          errorBody &&
+          typeof errorBody === "object" &&
+          "error" in errorBody &&
+          typeof errorBody.error === "string" &&
+          errorBody.error.trim().length > 0
+            ? errorBody.error
+            : null
+        setScore(prevScore)
+        setActiveVote(prevVote)
+        onVoteChange?.(prevScore, prevVote)
+        setVoteError(serverMessage ?? "Failed to save vote. Please try again.")
+        return
       }
       const res = await apiRes.json()
       setScore(res.score)
       const confirmedVote = (res.studentVote ?? null) as CurrentVote
       setActiveVote(confirmedVote)
+      setVoteError(null)
       onVoteChange?.(res.score, confirmedVote)
     } catch {
       // Revert optimistic update on failure
       setScore(prevScore)
       setActiveVote(prevVote)
       onVoteChange?.(prevScore, prevVote)
+      setVoteError("Failed to save vote. Please try again.")
     } finally {
       setIsSubmitting(false)
     }
@@ -143,49 +161,62 @@ export function VoteControls({
 
   return (
     <div
-      className={`inline-flex items-center ${
-        isVertical ? "flex-col gap-1" : "flex-row gap-1.5"
-      } ${className}`}
+      className={`inline-flex flex-col items-center gap-1 ${className}`}
       data-testid={`vote-controls-${targetId}`}
     >
-      <button
-        type="button"
-        disabled={isSubmitting}
-        onClick={(e) => {
-          e.stopPropagation()
-          e.preventDefault()
-          handleVote(1)
-        }}
-        aria-label="Upvote"
-        aria-pressed={activeVote === 1}
-        data-testid={`upvote-button-${targetId}`}
-        className={`${buttonBaseClasses} ${upvoteClasses}`}
+      <div
+        className={`inline-flex items-center ${
+          isVertical ? "flex-col gap-1" : "flex-row gap-1.5"
+        }`}
       >
-        <ChevronUp className={iconClasses} aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={(e) => {
+            e.stopPropagation()
+            e.preventDefault()
+            handleVote(1)
+          }}
+          aria-label="Upvote"
+          aria-pressed={activeVote === 1}
+          data-testid={`upvote-button-${targetId}`}
+          className={`${buttonBaseClasses} ${upvoteClasses}`}
+        >
+          <ChevronUp className={iconClasses} aria-hidden="true" />
+        </button>
 
-      <span
-        className={`text-xs tabular-nums select-none ${scoreColor}`}
-        data-testid={`vote-score-${targetId}`}
-      >
-        {score}
-      </span>
+        <span
+          className={`text-xs tabular-nums select-none ${scoreColor}`}
+          data-testid={`vote-score-${targetId}`}
+        >
+          {score}
+        </span>
 
-      <button
-        type="button"
-        disabled={isSubmitting}
-        onClick={(e) => {
-          e.stopPropagation()
-          e.preventDefault()
-          handleVote(-1)
-        }}
-        aria-label="Downvote"
-        aria-pressed={activeVote === -1}
-        data-testid={`downvote-button-${targetId}`}
-        className={`${buttonBaseClasses} ${downvoteClasses}`}
-      >
-        <ChevronDown className={iconClasses} aria-hidden="true" />
-      </button>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={(e) => {
+            e.stopPropagation()
+            e.preventDefault()
+            handleVote(-1)
+          }}
+          aria-label="Downvote"
+          aria-pressed={activeVote === -1}
+          data-testid={`downvote-button-${targetId}`}
+          className={`${buttonBaseClasses} ${downvoteClasses}`}
+        >
+          <ChevronDown className={iconClasses} aria-hidden="true" />
+        </button>
+      </div>
+
+      {voteError ? (
+        <p
+          className="max-w-32 text-center text-xs font-medium text-destructive"
+          role="alert"
+        >
+          {voteError}
+        </p>
+      ) : null}
     </div>
   )
 }

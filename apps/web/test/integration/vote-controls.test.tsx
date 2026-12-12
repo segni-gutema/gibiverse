@@ -143,7 +143,7 @@ describe("VoteControls (MSW POST /api/votes)", () => {
     expect(requestCount).toBe(1)
   })
 
-  test("rolls back optimistic Vote silently on HTTP 500 and network error (current behavior)", async () => {
+  test("rolls back optimistic Vote and shows error alert on HTTP 500 and network error, clearing on retry success", async () => {
     const user = userEvent.setup()
     const onVoteChange = vi.fn()
 
@@ -173,8 +173,7 @@ describe("VoteControls (MSW POST /api/votes)", () => {
       expect(score).toHaveTextContent("4")
       expect(upvote).toHaveAttribute("aria-pressed", "false")
     })
-    // Current behavior: rollback happens without surfacing a user-facing alert
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Database error")
     expect(onVoteChange).toHaveBeenLastCalledWith(4, null)
 
     // Network drop
@@ -185,6 +184,27 @@ describe("VoteControls (MSW POST /api/votes)", () => {
       expect(upvote).not.toBeDisabled()
       expect(score).toHaveTextContent("4")
       expect(upvote).toHaveAttribute("aria-pressed", "false")
+    })
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Failed to save vote. Please try again."
+    )
+
+    // Retry succeeds -> clears previous alert
+    const deferred = createDeferred()
+    server.use(
+      http.post("*/api/votes", async () => {
+        await deferred.promise
+        return HttpResponse.json({ score: 5, studentVote: 1 })
+      })
+    )
+    await user.click(upvote)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    deferred.resolve()
+    await waitFor(() => {
+      expect(upvote).not.toBeDisabled()
+      expect(score).toHaveTextContent("5")
+      expect(upvote).toHaveAttribute("aria-pressed", "true")
     })
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })

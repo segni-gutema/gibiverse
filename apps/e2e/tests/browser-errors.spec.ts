@@ -99,7 +99,7 @@ test.describe("Browser error and network failure journeys", () => {
     await expect(page).toHaveURL(/\/questions\/ask/)
   })
 
-  test("Answer submission shows error alert and Vote reverts silently when API fails", async ({
+  test("Answer submission and Vote show error alerts when API fails", async ({
     page,
     seedStudent,
   }) => {
@@ -126,7 +126,7 @@ test.describe("Browser error and network failure journeys", () => {
       page.getByRole("heading", { name: questionTitle })
     ).toBeVisible()
 
-    // Abort Vote request -> current behavior reverts optimistic score back to 0 without alert
+    // Abort Vote request -> reverts optimistic score back to 0 and shows role="alert"
     let resolveVoteAborted: () => void = () => {}
     const voteAbortedPromise = new Promise<void>((resolve) => {
       resolveVoteAborted = resolve
@@ -150,7 +150,7 @@ test.describe("Browser error and network failure journeys", () => {
     await expect(upvoteButton).toHaveAttribute("aria-pressed", "false")
     await expect(
       page.getByTestId("question-main-article").getByRole("alert")
-    ).toHaveCount(0)
+    ).toContainText("Failed to save vote. Please try again.")
 
     // Fail Answer submission with 500 -> shows role="alert" and keeps draft text
     await page.route("**/api/questions/*/answers", async (route) => {
