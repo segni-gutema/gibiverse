@@ -25,10 +25,15 @@ export function GoogleAuthButton({
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
     try {
-      await signIn.social({
+      const result = await signIn.social({
         provider: "google",
         callbackURL: callbackUrl,
       })
+
+      if (result?.error) {
+        onError?.(result.error.message || "Failed to initiate Google sign in.")
+        setIsLoading(false)
+      }
     } catch (err: unknown) {
       const message =
         err instanceof Error

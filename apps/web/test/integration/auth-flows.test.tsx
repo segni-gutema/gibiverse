@@ -265,7 +265,7 @@ describe("GoogleAuthButton (MSW social OAuth initiation & failure)", () => {
     expect(onError).not.toHaveBeenCalled()
   })
 
-  test("does not call onError or re-enable button when OAuth API resolves with HTTP 500 JSON (current behavior)", async () => {
+  test("calls onError and re-enables button when OAuth API resolves with HTTP 500 JSON", async () => {
     const user = userEvent.setup()
     const onError = vi.fn()
 
@@ -284,10 +284,8 @@ describe("GoogleAuthButton (MSW social OAuth initiation & failure)", () => {
     await user.click(button)
 
     await waitFor(() => {
-      // Better Auth client returns { error } instead of throwing on 500 JSON;
-      // GoogleAuthButton only catches thrown errors, so isLoading remains true.
-      expect(button).toBeDisabled()
+      expect(onError).toHaveBeenCalledWith("Google OAuth unavailable")
     })
-    expect(onError).not.toHaveBeenCalled()
+    expect(button).not.toBeDisabled()
   })
 })
