@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "format": "prettier --ignore-path ../../.prettierignore --write \"**/*.{ts,tsx}\"",
     "format:check": "prettier --ignore-path ../../.prettierignore --check \"**/*.{ts,tsx}\"",
-    "test": "node --import tsx --test --test-concurrency=1 --test-force-exit test/*.test.ts",
+    "test": "vitest run",
     "test:unit": "vitest run test/unit",
     "test:integration": "vitest run test/integration",
     "test:coverage": "vitest run --coverage",

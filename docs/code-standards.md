@@ -69,7 +69,7 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
   - `apps/web/test/integration/` — jsdom/Testing Library component tests and MSW-mocked frontend integration tests.
   - `apps/api/test/unit/` — pure domain/helper unit tests without database I/O.
   - `apps/api/test/integration/` — domain module and HTTP integration tests against Docker Compose PostgreSQL (`postgres-test`).
-  - `apps/web/e2e/` — Playwright end-to-end browser tests.
+  - `apps/e2e/` — Playwright end-to-end browser tests.
 - **Isolation, fixtures, and shuffling:**
   - Test shuffling (`sequence: { shuffle: true }`) is enabled in `@gibiverse/vitest-config` to expose hidden ordering dependencies.
   - Scope fixtures per test and register cleanup via `onTestFinished(...)` (database rows, MSW handlers, temporary files) instead of sharing mutable state across tests.

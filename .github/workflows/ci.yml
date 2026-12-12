@@ -5,8 +5,8 @@ on:
   pull_request:
 
 jobs:
-  check:
-    name: Lint, typecheck & test
+  quality-and-tests:
+    name: Quality checks & Vitest
     runs-on: ubuntu-latest
 
     services:
@@ -54,4 +54,74 @@ jobs:
 
       - run: pnpm check-glossary
 
-      - run: pnpm turbo test
+      - name: Run Vitest unit & integration suites
+        run: pnpm turbo test:unit test:integration
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: gibiverse
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gibiverse"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/gibiverse
+      BETTER_AUTH_SECRET: ci-test-secret-32-bytes-long-pad
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:8787
+      GOOGLE_CLIENT_ID: ci-test-google-client-id
+      GOOGLE_CLIENT_SECRET: ci-test-google-client-secret
+      API_URL: http://localhost:8787
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @gibiverse/e2e exec playwright install --with-deps chromium
+
+      - name: Apply DB migrations
+        working-directory: apps/api
+        run: pnpm exec drizzle-kit migrate
+
+      - name: Seed Academic directory
+        working-directory: apps/api
+        run: pnpm run db:seed
+
+      - name: Build web and API production targets
+        run: pnpm turbo build --filter=@gibiverse/web --filter=@gibiverse/api
+
+      - name: Run Playwright E2E tests
+        run: pnpm --filter @gibiverse/e2e test:e2e
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/e2e/playwright-report/
+            apps/e2e/test-results/
+          retention-days: 7
