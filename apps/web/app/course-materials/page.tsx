@@ -1,22 +1,62 @@
 import { BookOpen } from "lucide-react"
+import { CatalogErrorState } from "@/components/catalog-error-state"
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
 import { getServerClient } from "@/lib/server-api-client"
 import { CourseMaterialCatalogClient } from "./course-material-catalog-client"
+import type { CatalogCourseMaterial } from "./presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
 export default async function CourseMaterialsPage() {
-  const client = await getServerClient()
-  const [univRes, courseRes, materialsRes] = await Promise.all([
-    client.api.universities.$get().catch(() => null),
-    client.api.courses.$get({ query: {} }).catch(() => null),
-    client.api["course-materials"].$get({ query: {} }).catch(() => null),
-  ])
+  let universities: University[] = []
+  let courses: Course[] = []
+  let courseMaterials: CatalogCourseMaterial[] = []
+  let materialsFailed = false
 
-  const universities = univRes && univRes.ok ? await univRes.json() : []
-  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
-  const courseMaterials =
-    materialsRes && materialsRes.ok ? await materialsRes.json() : []
+  try {
+    const client = await getServerClient()
+    const [univRes, courseRes, materialsRes] = await Promise.all([
+      client.api.universities.$get().catch(() => null),
+      client.api.courses.$get({ query: {} }).catch(() => null),
+      client.api["course-materials"].$get({ query: {} }).catch(() => null),
+    ])
+
+    if (univRes?.ok) {
+      try {
+        const data = await univRes.json()
+        if (Array.isArray(data)) universities = data
+      } catch {
+        // Keep supporting filter list empty on invalid payload
+      }
+    }
+
+    if (courseRes?.ok) {
+      try {
+        const data = await courseRes.json()
+        if (Array.isArray(data)) courses = data
+      } catch {
+        // Keep supporting filter list empty on invalid payload
+      }
+    }
+
+    if (materialsRes?.ok) {
+      try {
+        const data = await materialsRes.json()
+        if (Array.isArray(data)) {
+          courseMaterials = data
+        } else {
+          materialsFailed = true
+        }
+      } catch {
+        materialsFailed = true
+      }
+    } else {
+      materialsFailed = true
+    }
+  } catch {
+    materialsFailed = true
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -41,11 +81,20 @@ export default async function CourseMaterialsPage() {
         />
       </div>
 
-      <CourseMaterialCatalogClient
-        universities={universities}
-        courses={courses}
-        initialCourseMaterials={courseMaterials}
-      />
+      {materialsFailed ? (
+        <CatalogErrorState
+          title="Could not load Course Materials"
+          description="We couldn't reach the server to load the latest Course Materials. Please refresh the page or try again in a moment."
+          retryHref="/course-materials"
+          testId="course-materials-error-state"
+        />
+      ) : (
+        <CourseMaterialCatalogClient
+          universities={universities}
+          courses={courses}
+          initialCourseMaterials={courseMaterials}
+        />
+      )}
     </div>
   )
 }
