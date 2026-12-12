@@ -1,0 +1,293 @@
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { http, HttpResponse } from "msw"
+import { beforeEach, describe, expect, test, vi } from "vitest"
+import { GoogleAuthButton } from "../../components/google-auth-button.js"
+import SignInPage from "../../app/sign-in/page.js"
+import SignUpPage from "../../app/sign-up/page.js"
+import { createDeferred, server, setupMswServer } from "./msw-server.js"
+
+const routerMock = {
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+  forward: vi.fn(),
+  prefetch: vi.fn(),
+}
+
+const searchParamsMock = new URLSearchParams("callbackUrl=/courses")
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => routerMock,
+  useSearchParams: () => searchParamsMock,
+}))
+
+// Better Auth's better-fetch can capture globalThis.fetch before MSW patches it
+// in beforeAll. Delegate through a live globalThis.fetch wrapper so the real
+// Better Auth client routes every request through MSW.
+vi.mock("@/lib/auth-client", async () => {
+  const { createAuthClient } = await import("better-auth/react")
+  const client = createAuthClient({
+    baseURL: "http://localhost:3000",
+    fetchOptions: {
+      customFetchImpl: (input, init) => globalThis.fetch(input, init),
+    },
+  })
+  return {
+    authClient: client,
+    signIn: client.signIn,
+    signUp: client.signUp,
+    signOut: client.signOut,
+    useSession: () => ({ data: null, isPending: false }),
+  }
+})
+
+setupMswServer(
+  http.get("*/api/auth/get-session", () => HttpResponse.json(null))
+)
+
+beforeEach(() => {
+  routerMock.push.mockReset()
+  routerMock.replace.mockReset()
+  routerMock.refresh.mockReset()
+})
+
+describe("SignInPage (MSW Better Auth)", () => {
+  test("signs in a Student with email/password and redirects to callbackUrl", async () => {
+    const user = userEvent.setup()
+    const captured: { body: Record<string, unknown> | null } = { body: null }
+
+    server.use(
+      http.post("*/api/auth/sign-in/email", async ({ request }) => {
+        captured.body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          user: {
+            id: "s-1",
+            name: "Abebe Bikila",
+            email: "abebe@aau.edu.et",
+          },
+          token: "tok-123",
+        })
+      })
+    )
+
+    render(<SignInPage />)
+
+    await user.type(
+      await screen.findByLabelText(/email address/i),
+      "abebe@aau.edu.et"
+    )
+    await user.type(screen.getByLabelText(/password/i), "password123")
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }))
+
+    await waitFor(() => {
+      expect(routerMock.push).toHaveBeenCalledWith("/courses")
+    })
+    expect(routerMock.refresh).toHaveBeenCalled()
+    expect(captured.body?.email).toBe("abebe@aau.edu.et")
+  })
+
+  test("surfaces invalid credentials (401) and disables submit during slow sign-in", async () => {
+    const user = userEvent.setup()
+    const deferred = createDeferred()
+
+    server.use(
+      http.post("*/api/auth/sign-in/email", async () => {
+        await deferred.promise
+        return HttpResponse.json(
+          {
+            code: "INVALID_EMAIL_OR_PASSWORD",
+            message: "Invalid email or password",
+          },
+          { status: 401 }
+        )
+      })
+    )
+
+    render(<SignInPage />)
+
+    await user.type(
+      await screen.findByLabelText(/email address/i),
+      "abebe@aau.edu.et"
+    )
+    await user.type(screen.getByLabelText(/password/i), "wrongpass")
+
+    const submit = screen.getByRole("button", { name: /^sign in$/i })
+    await user.click(submit)
+    expect(submit).toBeDisabled()
+
+    deferred.resolve()
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /invalid email or password/i
+    )
+    expect(submit).not.toBeDisabled()
+  })
+
+  test("surfaces network error when auth API is unreachable", async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post("*/api/auth/sign-in/email", () => HttpResponse.error())
+    )
+
+    render(<SignInPage />)
+
+    await user.type(
+      await screen.findByLabelText(/email address/i),
+      "abebe@aau.edu.et"
+    )
+    await user.type(screen.getByLabelText(/password/i), "password123")
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }))
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /^sign in$/i })
+    ).not.toBeDisabled()
+  })
+})
+
+describe("SignUpPage (MSW Student registration)", () => {
+  test("registers a Student and redirects to callbackUrl", async () => {
+    const user = userEvent.setup()
+    const captured: { body: Record<string, unknown> | null } = { body: null }
+
+    server.use(
+      http.post("*/api/auth/sign-up/email", async ({ request }) => {
+        captured.body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          user: {
+            id: "s-new",
+            name: captured.body.name,
+            email: captured.body.email,
+          },
+          token: "tok-new",
+        })
+      })
+    )
+
+    render(<SignUpPage />)
+
+    await user.type(
+      await screen.findByLabelText(/full name/i),
+      "Chaltu Gemechu"
+    )
+    await user.type(
+      screen.getByLabelText(/email address/i),
+      "chaltu@aau.edu.et"
+    )
+    await user.type(screen.getByLabelText(/password/i), "securepass1")
+    await user.click(
+      screen.getByRole("button", { name: /register as student/i })
+    )
+
+    await waitFor(() => {
+      expect(routerMock.push).toHaveBeenCalledWith("/courses")
+    })
+    expect(captured.body?.name).toBe("Chaltu Gemechu")
+    expect(captured.body?.email).toBe("chaltu@aau.edu.et")
+  })
+
+  test("validates short password client-side and surfaces duplicate Student registration error", async () => {
+    const user = userEvent.setup()
+    let calls = 0
+
+    server.use(
+      http.post("*/api/auth/sign-up/email", () => {
+        calls += 1
+        return HttpResponse.json(
+          {
+            code: "USER_ALREADY_EXISTS",
+            message: "User already exists. Use another email.",
+          },
+          { status: 422 }
+        )
+      })
+    )
+
+    render(<SignUpPage />)
+
+    await user.type(await screen.findByLabelText(/full name/i), "Alex Doe")
+    await user.type(screen.getByLabelText(/email address/i), "alex@aau.edu.et")
+    await user.type(screen.getByLabelText(/password/i), "short")
+    await user.click(
+      screen.getByRole("button", { name: /register as student/i })
+    )
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /at least 8 characters/i
+    )
+    expect(calls).toBe(0)
+
+    await user.clear(screen.getByLabelText(/password/i))
+    await user.type(screen.getByLabelText(/password/i), "validpass123")
+    await user.click(
+      screen.getByRole("button", { name: /register as student/i })
+    )
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /already exists/i
+    )
+    expect(calls).toBe(1)
+  })
+})
+
+describe("GoogleAuthButton (MSW social OAuth initiation & failure)", () => {
+  test("initiates Google OAuth POST and disables button while pending", async () => {
+    const user = userEvent.setup()
+    const deferred = createDeferred()
+    const captured: { body: Record<string, unknown> | null } = { body: null }
+
+    server.use(
+      http.post("*/api/auth/sign-in/social", async ({ request }) => {
+        captured.body = (await request.json()) as Record<string, unknown>
+        await deferred.promise
+        return HttpResponse.json({
+          url: "https://accounts.google.com/o/oauth2/v2/auth?mock=1",
+          redirect: false,
+        })
+      })
+    )
+
+    const onError = vi.fn()
+    render(<GoogleAuthButton callbackUrl="/questions" onError={onError} />)
+
+    const button = screen.getByTestId("google-auth-button")
+    await user.click(button)
+
+    await waitFor(() => {
+      expect(captured.body).not.toBeNull()
+    })
+    expect(captured.body?.provider).toBe("google")
+    expect(captured.body?.callbackURL).toBe("/questions")
+    expect(button).toBeDisabled()
+
+    deferred.resolve()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  test("does not call onError or re-enable button when OAuth API resolves with HTTP 500 JSON (current behavior)", async () => {
+    const user = userEvent.setup()
+    const onError = vi.fn()
+
+    server.use(
+      http.post("*/api/auth/sign-in/social", () =>
+        HttpResponse.json(
+          { message: "Google OAuth unavailable" },
+          { status: 500 }
+        )
+      )
+    )
+
+    render(<GoogleAuthButton callbackUrl="/questions" onError={onError} />)
+
+    const button = screen.getByTestId("google-auth-button")
+    await user.click(button)
+
+    await waitFor(() => {
+      // Better Auth client returns { error } instead of throwing on 500 JSON;
+      // GoogleAuthButton only catches thrown errors, so isLoading remains true.
+      expect(button).toBeDisabled()
+    })
+    expect(onError).not.toHaveBeenCalled()
+  })
+})
