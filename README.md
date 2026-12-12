@@ -16,7 +16,7 @@ Academic course material-sharing and Q&A platform for university students.
 
 - **Node.js** `>=20.9.0`
 - **pnpm** `11.25.0`
-- **PostgreSQL** (local instance or Docker for the local test database)
+- **Docker** (with Docker Compose for local dev and test PostgreSQL containers)
 
 ## Local Setup
 
@@ -35,14 +35,20 @@ Academic course material-sharing and Q&A platform for university students.
 
    See the root `.env.example` for a full reference of all variables.
 
-3. Push the Drizzle schema and seed the database:
+3. Start the local development PostgreSQL container (`postgres-dev` on port `5432` with persistent `pgdata_dev` volume):
+
+   ```bash
+   docker compose up -d postgres-dev --wait
+   ```
+
+4. Push the Drizzle schema and seed the database:
 
    ```bash
    pnpm --filter @gibiverse/api db:push
    pnpm --filter @gibiverse/api db:seed
    ```
 
-4. Start the development servers (Next.js on `http://localhost:3000`, Hono API on `http://localhost:8787`):
+5. Start the development servers (Next.js on `http://localhost:3000`, Hono API on `http://localhost:8787`):
 
    ```bash
    pnpm dev
@@ -65,9 +71,13 @@ Run tests:
 # All workspace tests
 pnpm test
 
-# API tests against a local Docker PostgreSQL instance
-pnpm --filter @gibiverse/api db:test:start
+# API tests against the ephemeral Docker PostgreSQL test container (port 5433)
+# Automatically starts `postgres-test`, runs Drizzle migrations, and executes tests using `apps/api/.env.test`
 pnpm --filter @gibiverse/api test:local
+
+# Optional: manage the test container directly
+pnpm --filter @gibiverse/api db:test:start
+pnpm --filter @gibiverse/api db:test:status
 pnpm --filter @gibiverse/api db:test:stop
 ```
 

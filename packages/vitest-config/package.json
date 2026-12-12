@@ -1,0 +1,31 @@
+{
+  "name": "@gibiverse/vitest-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./base": "./base.ts",
+    "./react": "./react.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --ignore-path ../../.prettierignore --write \"**/*.{ts,tsx}\"",
+    "format:check": "prettier --ignore-path ../../.prettierignore --check \"**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "catalog:"
+  },
+  "devDependencies": {
+    "@gibiverse/eslint-config": "workspace:*",
+    "@gibiverse/typescript-config": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "vitest": "*"
+  }
+}
