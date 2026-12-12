@@ -47,6 +47,10 @@ export interface FileValidationResult {
 }
 
 export function validateFile(file: FileLike): FileValidationResult {
+  if (file.size < 0) {
+    return { valid: false, error: "File size cannot be negative." }
+  }
+
   if (file.size === 0) {
     return { valid: false, error: "File is empty (0 bytes)." }
   }

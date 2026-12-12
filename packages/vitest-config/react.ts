@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react"
 import { defineConfig, mergeConfig, type ViteUserConfig } from "vitest/config"
-import { baseConfig } from "./base.js"
+import { baseConfig } from "@gibiverse/vitest-config/base"
 
 export const reactConfig = mergeConfig(
   baseConfig,
