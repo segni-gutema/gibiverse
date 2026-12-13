@@ -15,15 +15,21 @@
     "lint": "eslint .",
     "format": "prettier --ignore-path ../../.prettierignore --write \"**/*.{ts,tsx}\"",
     "format:check": "prettier --ignore-path ../../.prettierignore --check \"**/*.{ts,tsx}\"",
-    "test": "node --import tsx --test --test-concurrency=1 --test-force-exit test/**/*.test.ts",
-    "test:local": "./scripts/test-local.sh",
+    "test": "tsx test/integration/ensure-test-db.ts && vitest run",
+    "test:unit": "vitest run test/unit",
+    "test:integration": "tsx test/integration/ensure-test-db.ts && vitest run test/integration",
+    "test:coverage": "vitest run --coverage",
+    "test:db:prepare": "docker compose up -d postgres-test --wait && set -a && . ./.env.test && set +a && pnpm exec drizzle-kit migrate",
+    "test:local": "set -a && . ./.env.test && set +a && pnpm run db:test:start && pnpm exec drizzle-kit migrate && pnpm test",
     "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
     "db:generate": "drizzle-kit generate --output json",
     "db:push": "drizzle-kit push --output json",
     "db:seed": "tsx src/db/seed.ts",
-    "db:test:start": "./scripts/test-db.sh start",
-    "db:test:stop": "./scripts/test-db.sh stop",
-    "db:test:status": "./scripts/test-db.sh status"
+    "db:dev:start": "docker compose up -d postgres-dev --wait",
+    "db:dev:stop": "docker compose stop postgres-dev",
+    "db:test:start": "docker compose up -d postgres-test --wait",
+    "db:test:stop": "docker compose stop postgres-test",
+    "db:test:status": "docker compose ps postgres-test"
   },
   "dependencies": {
     "@gibiverse/shared": "workspace:*",
@@ -39,12 +45,15 @@
   "devDependencies": {
     "@gibiverse/eslint-config": "workspace:*",
     "@gibiverse/typescript-config": "workspace:*",
+    "@gibiverse/vitest-config": "workspace:*",
     "@hono/cli": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "drizzle-kit": "catalog:",
     "eslint": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -1,22 +1,45 @@
 import { MessageSquareQuote } from "lucide-react"
 import { AskQuestionButton } from "@/components/ask-question-button"
-import { getServerClient } from "@/lib/server-api-client"
+import { CatalogErrorState } from "@/components/catalog-error-state"
+import {
+  getServerClient,
+  readJsonArrayOrEmpty,
+  readJsonArrayStrict,
+} from "@/lib/server-api-client"
 import { QuestionCatalogClient } from "./question-catalog-client"
+import type { CatalogQuestion } from "./presentation"
+import type { Course, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
 export default async function QuestionsPage() {
-  const client = await getServerClient()
-  const [univRes, courseRes, questionsRes] = await Promise.all([
-    client.api.universities.$get().catch(() => null),
-    client.api.courses.$get({ query: {} }).catch(() => null),
-    client.api.questions.$get({ query: {} }).catch(() => null),
-  ])
+  let universities: University[] = []
+  let courses: Course[] = []
+  let questions: CatalogQuestion[] = []
+  let questionsFailed: boolean
 
-  const universities = univRes && univRes.ok ? await univRes.json() : []
-  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
-  const questions =
-    questionsRes && questionsRes.ok ? await questionsRes.json() : []
+  try {
+    const client = await getServerClient()
+    const [univRes, courseRes, questionsRes] = await Promise.all([
+      client.api.universities.$get().catch(() => null),
+      client.api.courses.$get({ query: {} }).catch(() => null),
+      client.api.questions.$get({ query: {} }).catch(() => null),
+    ])
+
+    const [parsedUniversities, parsedCourses, parsedQuestions] =
+      await Promise.all([
+        readJsonArrayOrEmpty<University>(univRes),
+        readJsonArrayOrEmpty<Course>(courseRes),
+        readJsonArrayStrict<CatalogQuestion>(questionsRes),
+      ])
+
+    universities = parsedUniversities
+    courses = parsedCourses
+    questions = parsedQuestions.data
+    questionsFailed = parsedQuestions.failed
+  } catch {
+    questionsFailed = true
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -37,11 +60,20 @@ export default async function QuestionsPage() {
         <AskQuestionButton universities={universities} courses={courses} />
       </div>
 
-      <QuestionCatalogClient
-        universities={universities}
-        courses={courses}
-        initialQuestions={questions}
-      />
+      {questionsFailed ? (
+        <CatalogErrorState
+          title="Could not load Questions"
+          description="We couldn't reach the server to load the latest Questions. Please refresh the page or try again in a moment."
+          retryHref="/questions"
+          testId="questions-error-state"
+        />
+      ) : (
+        <QuestionCatalogClient
+          universities={universities}
+          courses={courses}
+          initialQuestions={questions}
+        />
+      )}
     </div>
   )
 }

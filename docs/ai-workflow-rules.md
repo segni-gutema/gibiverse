@@ -13,7 +13,7 @@ Follow these rules on every task in this repository. They are commands, not sugg
 1. **Work on one feature unit at a time.** Never combine unrelated features, refactors, or cleanup into the same task.
 2. **Do not make speculative changes.** Implement only what the current task or spec explicitly requires. Do not add "helpful" extra endpoints, form fields, config flags, abstractions, or future-proofing hooks.
 3. **Respect the Out of Scope list.** Never implement or scaffold anything listed under **Out of Scope** in [project-overview.md](file:///home/segni/gibiverse/docs/project-overview.md) unless the user explicitly approves a scope change first.
-4. **Do not install new dependencies without approval.** Use existing workspace packages (`@gibiverse/shared`, `@gibiverse/api-client`, `@gibiverse/ui`) and approved stack libraries. Never install Radix UI, Vitest, Jest, or Playwright.
+4. **Do not install new dependencies without approval.** Use existing workspace packages (`@gibiverse/shared`, `@gibiverse/api-client`, `@gibiverse/ui`, `@gibiverse/vitest-config`) and approved stack libraries. Never install Radix UI or Jest.
 5. **Keep refactors local.** Do not reorganize unrelated folders, rename existing symbols across unrelated modules, or rewrite working code outside the active unit.
 
 ## 3. When to Split Work into Smaller Steps
@@ -63,7 +63,7 @@ Do not mark a unit done or start the next unit until **every** applicable check 
 
 - [ ] **Contracts & Glossary:** All new schemas/types live in `@gibiverse/shared` and `pnpm check-glossary` passes with zero violations.
 - [ ] **Lint, Types & Formatting:** `pnpm turbo lint typecheck format:check` passes with zero errors.
-- [ ] **Tests:** Relevant `node --import tsx --test` suites pass (`pnpm --filter @gibiverse/api test`, `pnpm --filter @gibiverse/web test`, `pnpm --filter @gibiverse/shared test`, or `pnpm turbo test`) with zero skipped or relaxed assertions.
+- [ ] **Tests:** Relevant Vitest and Playwright suites pass (`pnpm test`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:e2e`, `pnpm test:coverage`, or package-scoped `pnpm --filter <pkg> test`) with zero skipped or relaxed assertions.
 - [ ] **UI Visual Check (if UI changed):** Rendered views verified in a headless browser via `browser_eval` (`next-devtools` MCP) with zero console/layout errors.
 - [ ] **Docs Synced:** Any affected doc (`project-overview.md`, `architecture.md`, `GLOSSARY.md`, or a new ADR) is updated.
 - [ ] **Scope Audit:** `git diff` contains only files required for the active unit and zero changes to protected files.

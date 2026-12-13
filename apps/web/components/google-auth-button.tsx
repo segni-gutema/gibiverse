@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { signIn } from "@/lib/auth-client"
 
-interface GoogleAuthButtonProps {
+type GoogleAuthButtonProps = {
   callbackUrl?: string
   text?: string
   disabled?: boolean
@@ -25,10 +25,30 @@ export function GoogleAuthButton({
   const handleGoogleSignIn = async () => {
     setIsLoading(true)
     try {
-      await signIn.social({
+      const result = await signIn.social({
         provider: "google",
         callbackURL: callbackUrl,
       })
+
+      if (result?.error) {
+        onError?.(result.error.message || "Failed to initiate Google sign in.")
+        setIsLoading(false)
+        return
+      }
+
+      const redirect =
+        result &&
+        typeof result === "object" &&
+        "data" in result &&
+        result.data &&
+        typeof result.data === "object" &&
+        "redirect" in result.data
+          ? Boolean(result.data.redirect)
+          : false
+
+      if (!redirect) {
+        setIsLoading(false)
+      }
     } catch (err: unknown) {
       const message =
         err instanceof Error

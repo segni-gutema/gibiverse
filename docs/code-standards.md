@@ -20,17 +20,17 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 
 ## 3. File & Folder Organization
 
-| Workspace / Path | Naming & Responsibility |
-| --- | --- |
-| `packages/shared/src/types/` | Pure TypeScript domain types and constants (kebab-case filenames: `course-material.ts`, `qa.ts`). Re-export from `index.ts`. |
-| `packages/shared/src/validation/` | Zod schemas shared between Hono validators and web forms. Re-export from `index.ts`. |
-| `apps/api/src/routes/` | Thin Hono route factories (`createQuestionRoutes`, `createCourseMaterialRoutes`, etc.). |
+| Workspace / Path                         | Naming & Responsibility                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/shared/src/types/`             | Pure TypeScript domain types and constants (kebab-case filenames: `course-material.ts`, `qa.ts`). Re-export from `index.ts`.   |
+| `packages/shared/src/validation/`        | Zod schemas shared between Hono validators and web forms. Re-export from `index.ts`.                                           |
+| `apps/api/src/routes/`                   | Thin Hono route factories (`createQuestionRoutes`, `createCourseMaterialRoutes`, etc.).                                        |
 | `apps/api/src/modules/<domain>/index.ts` | Domain module factories (`createQa`, `createCourseMaterials`, `createVoting`, etc.) owning business logic and Drizzle queries. |
-| `apps/api/src/db/schema/` | Drizzle `pgTable` definitions (`auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `vote.ts`). |
-| `apps/api/src/lib/` | Shared API helpers (`result.ts`, `queries.ts`, `validation.ts`, `auth.ts`, `env.ts`). |
-| `apps/web/app/` | App Router pages (`page.tsx`), feature-local client shells (`*-client.tsx`), and pure view-model helpers (`presentation.ts`). |
-| `apps/web/components/` | Reusable feature UI components (kebab-case filenames). |
-| `packages/ui/src/components/` | Shared Base UI primitives (`@gibiverse/ui/components/*`). |
+| `apps/api/src/db/schema/`                | Drizzle `pgTable` definitions (`auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `vote.ts`).                      |
+| `apps/api/src/lib/`                      | Shared API helpers (`result.ts`, `queries.ts`, `validation.ts`, `auth.ts`, `env.ts`).                                          |
+| `apps/web/app/`                          | App Router pages (`page.tsx`), feature-local client shells (`*-client.tsx`), and pure view-model helpers (`presentation.ts`).  |
+| `apps/web/components/`                   | Reusable feature UI components (kebab-case filenames).                                                                         |
+| `packages/ui/src/components/`            | Shared Base UI primitives (`@gibiverse/ui/components/*`).                                                                      |
 
 ## 4. API Route & Domain Module Patterns
 
@@ -57,11 +57,23 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 
 ## 6. Testing Standards
 
-- **Runner:** Use `node --import tsx --test` with `node:test` (`describe`, `it`) and `node:assert/strict`. Never add Vitest, Jest, or Playwright.
+- **Runners & libraries:**
+  - **Vitest** (`@gibiverse/vitest-config`) for unit tests (`test:unit`), integration tests (`test:integration`), and V8 coverage (`test:coverage` via `@vitest/coverage-v8`).
+  - **Testing Library** (`@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`) with `jsdom` for React component tests.
+  - **MSW** (`msw`) for frontend API mocking and network-failure simulation in `apps/web` integration tests.
+  - **Playwright** (`@playwright/test`) for end-to-end browser tests (`test:e2e`).
+  - **Never introduce Jest.**
 - **Test placement:**
-  - `packages/shared/test/` — schema validation and shared utility unit tests.
-  - `apps/web/test/` — presentation unit tests and jsdom component tests.
-  - `apps/api/test/` — domain module and HTTP integration tests against PostgreSQL (`db:test:start`, `test:local`, `db:test:stop`).
+  - `packages/shared/test/unit/` and `packages/api-client/test/unit/` — schema validation, typed client, and shared utility unit tests.
+  - `apps/web/test/unit/` — pure presentation helper unit tests.
+  - `apps/web/test/integration/` — jsdom/Testing Library component tests and MSW-mocked frontend integration tests.
+  - `apps/api/test/unit/` — pure domain/helper unit tests without database I/O.
+  - `apps/api/test/integration/` — domain module and HTTP integration tests against Docker Compose PostgreSQL (`postgres-test`).
+  - `apps/e2e/` — Playwright end-to-end browser tests.
+- **Isolation, fixtures, and shuffling:**
+  - Test shuffling (`sequence: { shuffle: true }`) is enabled in `@gibiverse/vitest-config` to expose hidden ordering dependencies.
+  - Scope fixtures per test and register cleanup via `onTestFinished(...)` (database rows, MSW handlers, temporary files) instead of sharing mutable state across tests.
+- **Glossary naming in tests:** Use canonical terms from `GLOSSARY.md` (`Student`, `Course Material`, `Academic Period`, `Question`, `Answer`, `Accepted Answer`, `Vote`) in test descriptions, fixture builders, and assertions.
 - **No polling sleeps:** Never use `setTimeout` polling loops in tests or app code; await explicit promises, events, or hooks. For agent/command waiting, use reactive wakeups (`NotificationTimeoutSeconds` on `run_command`, subagent completion messages, or `schedule` with `TimerCondition`) instead of `sleep` or `while` polling loops.
 - **UI visual verification:** When changing UI layout, styling, or components, verify the rendered views in a headless browser via `browser_eval` (`next-devtools` MCP) before requesting human review (check layout, responsive rendering, and browser console errors).
 

@@ -35,7 +35,7 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md` an
 
 ### Coding standards
 
-Base UI (`render` prop, not Radix `asChild`), `node --import tsx --test`, `gh`/git sandbox boundaries, and async waiting rules: see `docs/code-standards.md`.
+Base UI (`render` prop, not Radix `asChild`), Vitest/Playwright testing, `gh`/git sandbox boundaries, and async waiting rules: see `docs/code-standards.md`.
 
 ### UI visual verification
 

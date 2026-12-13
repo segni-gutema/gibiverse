@@ -21,7 +21,36 @@
     "typecheck": {
       "env": ["DATABASE_URL"]
     },
+    "test:integration": {
+      "cache": false,
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "PGHOST",
+        "PGPORT",
+        "PGUSER",
+        "PGPASSWORD",
+        "PGDATABASE",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH"
+      ]
+    },
     "test": {
+      "cache": false,
       "env": [
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

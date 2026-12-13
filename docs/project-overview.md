@@ -18,7 +18,7 @@ Gibiverse is a web application where students share Course Materials and collabo
 2. **Exploring by Course (`/courses` -> `/courses/[id]`):** The visitor filters Courses by `University`, `Department`, or text query, then opens a Course Details Hub (`/courses/[id]`) to view that Course's metadata alongside its Course Materials and Questions.
 3. **Inspecting a Course Material (`/course-materials/[id]`):** The visitor opens a Course Material detail page to view its title, `Course Material Type`, `Academic Period`, and associated `Course`, preview supported files inline (`/api/course-materials/:id/preview`), or download the file (`/api/course-materials/:id/download`).
 4. **Reading a Q&A thread (`/questions/[id]`):** The visitor opens a Question detail page to read the Question body, Vote score, Answers, and any `Accepted Answer` badge.
-5. **Authenticating (`/sign-up` or `/sign-in`):** When an unauthenticated visitor navigates to `/course-materials/upload` or `/questions/ask` (or triggers a write action), `apps/web/proxy.ts` redirects them to `/sign-in`. They create an account at `/sign-up` (name, email, password) or sign in at `/sign-in`; Better Auth sets a single-origin session cookie via `/api/auth/*`.
+5. **Authenticating (`/sign-up` or `/sign-in`):** When an unauthenticated visitor navigates to `/course-materials/upload` or `/questions/ask` (or triggers a write action), `apps/web/proxy.ts` redirects them to `/sign-in`. They create an account at `/sign-up` (name, email, password) or sign in at `/sign-in` using email/password or Google OAuth; Better Auth sets a single-origin session cookie via `/api/auth/*`.
 6. **Uploading a Course Material (`/course-materials/upload`):** A signed-in Student selects a `University`, selects a `Course` belonging to that `University`, enters a title, picks a `Course Material Type` (`exam`, `notes`, `slides`, `assignment`, `lab`, `other`), sets an `Academic Period` (`YYYY/YYYY semester 1|2` or `YYYY/YYYY summer`), attaches a valid file (<= 50 MB), and submits via multipart `POST /api/course-materials` with upload progress tracking. Upon success, they land on the new `/course-materials/[id]` page.
 7. **Asking, answering, voting, and accepting (`/questions/ask` and `/questions/[id]`):**
    - A signed-in Student goes to `/questions/ask`, selects a `University` and `Course`, enters a title and body, and submits `POST /api/questions`.
@@ -29,16 +29,19 @@ Gibiverse is a web application where students share Course Materials and collabo
 ## Features by Category
 
 ### Academic Course Directory
+
 - Seeded hierarchy of `University` -> `Department` -> `Course` (`GET /api/academic/universities`, `GET /api/academic/departments`, `GET /api/academic/courses`, `GET /api/academic/courses/:id`).
 - Course Directory page (`/courses`) with filtering by `University`, `Department`, and search query.
 - Course Details Hub (`/courses/[id]`) displaying Course info, its Course Materials, and its Questions.
 
 ### Course Material Sharing
+
 - Filterable Course Material catalog (`/course-materials`) by `Course Material Type`, `University`, `Department`, and `Course`.
 - Authenticated upload flow (`/course-materials/upload`) with `University -> Course` selection, `Course Material Type`, `Academic Period`, and 50 MB / allowlisted file validation.
 - Course Material detail page (`/course-materials/[id]`) with inline preview (PDF, DOCX, images, etc. via `/api/course-materials/:id/preview`) and file download (`/api/course-materials/:id/download`).
 
 ### Course-Scoped Q&A and Voting
+
 - Filterable Question catalog (`/questions`, with `/qa` redirecting to `/questions`).
 - Authenticated Question creation (`/questions/ask`) with `University -> Course` selection, title, and body.
 - Question detail view (`/questions/[id]`) displaying Answers, `Accepted Answer` status, Vote scores, and per-user `studentVote` state.
@@ -46,18 +49,20 @@ Gibiverse is a web application where students share Course Materials and collabo
 - Question-author-only Accepted Answer selection (`POST /api/questions/:id/accept`).
 
 ### Overview & Search
+
 - Home overview (`/`, `GET /api/overview`) surfacing recent Course Materials, recent Questions, and entry points into core workflows.
 - Unified search (`/search`, `GET /api/search`) across Course Materials and Questions with facet filters and sort options.
 
 ### Authentication & Session Management
-- Email/password sign-up (`/sign-up`) and sign-in (`/sign-in`) powered by Better Auth mounted at `/api/auth/*`.
+
+- Email/password sign-up (`/sign-up`) and sign-in (`/sign-in`), plus Google OAuth (`socialProviders.google` via `GoogleAuthButton`), powered by Better Auth mounted at `/api/auth/*`.
 - Single-origin `/api/*` rewrite in `apps/web/next.config.ts` so browser cookies work seamlessly between Next.js and Hono.
 - Route protection in `apps/web/proxy.ts` redirecting unauthenticated users away from `/course-materials/upload` and `/questions/ask`, and redirecting signed-in users away from `/sign-in` and `/sign-up`.
 - Server-side cookie forwarding (`getServerClient`) so SSR pages render authenticated `studentVote` and session state on initial load.
 
 ## In Scope
 
-- Single `Student` user account model via Better Auth (`name`, `email`, `password`).
+- Single `Student` user account model via Better Auth (email/password and Google OAuth).
 - Read-only seeded academic catalog (`University`, `Department`, `Course`).
 - Course Material upload, metadata listing, filtering, inline preview, and download using `LocalStorage` (`./uploads`).
 - Course-scoped Questions, flat Answers, `Accepted Answer` selection by the Question author, and `+1` / `-1` Votes on Questions and Answers.
@@ -78,8 +83,8 @@ Do **not** implement, scaffold, or add dependencies for any of the following in 
 - **Nested comments or threaded replies:** Answers are flat responses to a Question; there are no comments on Answers or Course Materials.
 - **Student profiles or social features:** No public Student profile pages, avatars, bio/major settings, reputation leaderboards, following, or notifications.
 - **Cloud object storage or external caching:** `STORAGE_PROVIDER=s3` is intentionally unimplemented; no S3/R2 client, presigned upload URLs, Redis cache, or Next.js `cacheComponents` caching layer.
-- **OAuth / SSO / magic-link auth:** Email and password via Better Auth only.
-- **Disallowed tooling:** Do not introduce Radix UI (`asChild`), Vitest, Jest, or Playwright (`docs/code-standards.md`).
+- **Additional OAuth / enterprise SSO / magic-link auth:** Email/password and Google OAuth via Better Auth only.
+- **Disallowed tooling:** Do not introduce Radix UI (`asChild`) or Jest (`docs/code-standards.md`).
 
 ## Success Criteria
 
@@ -104,5 +109,5 @@ A change or v1 milestone is complete when all of the following are verifiable:
 6. **Automated checks & visual verification:**
    - `pnpm turbo lint typecheck format:check` passes with zero errors.
    - `pnpm check-glossary` passes with zero violations.
-   - `pnpm turbo test` passes using `node --import tsx --test` (unit, jsdom component, and PostgreSQL integration tests).
+   - `pnpm test` (`test:unit` + `test:integration`) and `pnpm test:e2e` pass using Vitest, MSW, Testing Library, and Playwright (unit, jsdom component, MSW-mocked frontend integration, PostgreSQL API integration, and browser E2E tests).
    - UI changes are visually verified in a headless browser via `browser_eval` (`next-devtools` MCP) before requesting human review.

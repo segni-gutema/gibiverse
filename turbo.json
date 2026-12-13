@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalPassThroughEnv": ["NODE_ENV", "API_URL"],
+  "globalPassThroughEnv": ["NODE_ENV", "API_URL", "CI"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -9,7 +9,52 @@
       "outputs": ["dist/**"]
     },
     "lint": {},
+    "test:unit": {},
+    "test:integration": {
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ]
+    },
+    "test:e2e": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "env": ["STORAGE_LOCAL_PATH"],
+      "passThroughEnv": ["STORAGE_LOCAL_PATH"]
+    },
+    "test:coverage": {
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "BETTER_AUTH_TRUSTED_ORIGINS",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ],
+      "outputs": ["coverage/**"]
+    },
     "test": {
+      "dependsOn": ["test:unit", "test:integration"],
       "env": [
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

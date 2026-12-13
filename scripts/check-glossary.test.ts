@@ -1,5 +1,4 @@
-import test from "node:test"
-import assert from "node:assert/strict"
+import { expect, test } from "vitest"
 import { findGlossaryViolations } from "./check-glossary.js"
 
 test("detects _Avoid_ domain terms from GLOSSARY.md", () => {
@@ -17,15 +16,15 @@ test("detects _Avoid_ domain terms from GLOSSARY.md", () => {
   const violations = findGlossaryViolations(sample, "apps/web/app/example.tsx")
   const avoided = violations.map((v) => v.avoid)
 
-  assert.ok(avoided.some((a) => /resource/i.test(a)))
-  assert.ok(avoided.some((a) => /school/i.test(a)))
-  assert.ok(avoided.some((a) => /college/i.test(a)))
-  assert.ok(avoided.some((a) => /faculty/i.test(a)))
-  assert.ok(avoided.some((a) => /best answer/i.test(a)))
-  assert.ok(avoided.some((a) => /solution/i.test(a)))
-  assert.ok(avoided.some((a) => /discussion thread/i.test(a)))
-  assert.ok(avoided.some((a) => /reaction/i.test(a)))
-  assert.ok(avoided.some((a) => /rating/i.test(a)))
+  expect(avoided.some((a) => /resource/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /school/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /college/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /faculty/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /best answer/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /solution/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /discussion thread/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /reaction/i.test(a))).toBe(true)
+  expect(avoided.some((a) => /rating/i.test(a))).toBe(true)
 })
 
 test("ignores comments, imports, and canonical glossary terms", () => {
@@ -40,5 +39,5 @@ test("ignores comments, imports, and canonical glossary terms", () => {
   ].join("\n")
 
   const violations = findGlossaryViolations(sample, "apps/web/app/clean.tsx")
-  assert.equal(violations.length, 0)
+  expect(violations).toHaveLength(0)
 })

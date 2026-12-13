@@ -1,5 +1,10 @@
 import { Search } from "lucide-react"
-import { getServerClient } from "@/lib/server-api-client"
+import { CatalogErrorState } from "@/components/catalog-error-state"
+import {
+  getServerClient,
+  readJsonArrayOrEmpty,
+  readJsonObjectStrict,
+} from "@/lib/server-api-client"
 import {
   courseMaterialTypeSchema,
   searchSortSchema,
@@ -8,6 +13,7 @@ import {
   type SearchType,
   type SearchResponse,
   type SearchFilterParams,
+  buildSearchPageUrl,
   emptySearchResponse,
 } from "./presentation"
 import { SearchClient } from "./search-client"
@@ -15,7 +21,7 @@ import type { Department, University, Course } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
-interface SearchPageProps {
+type SearchPageProps = {
   searchParams: Promise<{
     q?: string
     type?: string
@@ -28,7 +34,6 @@ interface SearchPageProps {
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  const client = await getServerClient()
   const params = await searchParams
   const query = params.q?.trim() || ""
   const rawType = params.type?.trim()
@@ -66,8 +71,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   let universities: University[] = []
   let departments: Department[] = []
   let courses: Course[] = []
+  let searchFailed = false
 
   try {
+    const client = await getServerClient()
     const [univRes, deptRes, courseRes, searchRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
       client.api.departments.$get({ query: {} }).catch(() => null),
@@ -91,15 +98,29 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         : Promise.resolve(null),
     ])
 
-    if (univRes && univRes.ok) universities = await univRes.json()
-    if (deptRes && deptRes.ok) departments = await deptRes.json()
-    if (courseRes && courseRes.ok)
-      courses = (await courseRes.json()) as Course[]
-    if (searchRes && searchRes.ok) {
-      data = (await searchRes.json()) as SearchResponse
+    const [parsedUniversities, parsedDepartments, parsedCourses] =
+      await Promise.all([
+        readJsonArrayOrEmpty<University>(univRes),
+        readJsonArrayOrEmpty<Department>(deptRes),
+        readJsonArrayOrEmpty<Course>(courseRes),
+      ])
+
+    universities = parsedUniversities
+    departments = parsedDepartments
+    courses = parsedCourses
+
+    if (query) {
+      const parsedSearch = await readJsonObjectStrict<SearchResponse>(searchRes)
+      if (parsedSearch.failed || !parsedSearch.data) {
+        searchFailed = true
+      } else {
+        data = parsedSearch.data
+      }
     }
   } catch {
-    // Graceful fallback for offline build / disconnected API
+    if (query) {
+      searchFailed = true
+    }
   }
 
   return (
@@ -118,15 +139,24 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         </div>
       </div>
 
-      <SearchClient
-        initialQuery={query}
-        initialType={type}
-        initialData={data}
-        initialFilters={initialFilters}
-        universities={universities}
-        departments={departments}
-        courses={courses}
-      />
+      {searchFailed ? (
+        <CatalogErrorState
+          title="Could not load Search results"
+          description="We couldn't reach the server to complete your search. Please refresh the page or try again in a moment."
+          retryHref={buildSearchPageUrl(query, type, initialFilters)}
+          testId="search-error-state"
+        />
+      ) : (
+        <SearchClient
+          initialQuery={query}
+          initialType={type}
+          initialData={data}
+          initialFilters={initialFilters}
+          universities={universities}
+          departments={departments}
+          courses={courses}
+        />
+      )}
     </div>
   )
 }
