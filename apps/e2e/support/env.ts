@@ -14,6 +14,9 @@ export const databaseUrl =
 
 export const webBaseUrl = "http://localhost:3000"
 export const apiBaseUrl = "http://localhost:8787"
+export const storageLocalPath = process.env.STORAGE_LOCAL_PATH
+  ? path.resolve(repoRoot, "apps/api", process.env.STORAGE_LOCAL_PATH)
+  : path.resolve(repoRoot, "apps/api/uploads")
 
 export const testServerEnv: Record<string, string> = {
   DATABASE_URL: databaseUrl,
@@ -27,4 +30,5 @@ export const testServerEnv: Record<string, string> = {
   GOOGLE_CLIENT_SECRET:
     process.env.GOOGLE_CLIENT_SECRET ?? "ci-test-google-client-secret",
   API_URL: apiBaseUrl,
+  STORAGE_LOCAL_PATH: storageLocalPath,
 }

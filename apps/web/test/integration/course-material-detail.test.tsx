@@ -1,14 +1,17 @@
 import { render } from "@testing-library/react"
-import { expect, onTestFinished, test, vi } from "vitest"
+import { http, HttpResponse } from "msw"
+import { expect, test } from "vitest"
 import CourseMaterialDetailPage from "../../app/course-materials/[id]/page.js"
+import { setupMswServer } from "./msw-server.js"
+
+const server = setupMswServer()
 
 test("CourseMaterialDetailPage renders universityName and departmentName from a single detail fetch", async () => {
   const requestedUrls: string[] = []
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = typeof input === "string" ? input : input.toString()
-    requestedUrls.push(url)
-    return new Response(
-      JSON.stringify({
+  server.use(
+    http.get("*/api/course-materials/:id", ({ request }) => {
+      requestedUrls.push(request.url)
+      return HttpResponse.json({
         id: "cm-astu-1",
         title: "Software Architecture Notes",
         courseMaterialType: "notes",
@@ -25,16 +28,9 @@ test("CourseMaterialDetailPage renders universityName and departmentName from a 
         departmentName: "Software Engineering",
         studentId: "s-1",
         studentName: "Abebe Bikila",
-      }),
-      {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }
-    )
-  })
-  onTestFinished(() => {
-    vi.restoreAllMocks()
-  })
+      })
+    })
+  )
 
   const element = await CourseMaterialDetailPage({
     params: Promise.resolve({ id: "cm-astu-1" }),

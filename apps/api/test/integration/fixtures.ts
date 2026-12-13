@@ -8,7 +8,7 @@ import { user as studentTable } from "../../src/db/schema/auth.js"
 import { courseMaterial } from "../../src/db/schema/course-material.js"
 import { question } from "../../src/db/schema/question.js"
 
-export interface TestScope {
+export type TestScope = {
   suffix: string
   id: (name: string) => string
   code: (prefix: string) => string
@@ -26,7 +26,7 @@ export function createTestScope(prefix: string): TestScope {
   }
 }
 
-export interface SeededUniversity {
+export type SeededUniversity = {
   id: string
   name: string
 }
@@ -48,7 +48,7 @@ export async function seedUniversity(options: {
   return { id, name }
 }
 
-export interface SeededDepartment {
+export type SeededDepartment = {
   id: string
   name: string
   universityId: string
@@ -76,7 +76,7 @@ export async function seedDepartment(options: {
   return { id, name, universityId: options.universityId }
 }
 
-export interface SeededCourse {
+export type SeededCourse = {
   id: string
   name: string
   code: string
@@ -117,7 +117,7 @@ export async function seedCourse(options: {
   }
 }
 
-export interface SeededAcademicHierarchy {
+export type SeededAcademicHierarchy = {
   universityId: string
   universityName: string
   departmentId: string
@@ -162,7 +162,7 @@ export async function seedAcademicHierarchy(options: {
   }
 }
 
-export interface SeededStudent {
+export type SeededStudent = {
   id: string
   name: string
   email: string
@@ -191,7 +191,7 @@ export async function seedStudent(options: {
   return { id, name, email }
 }
 
-export interface AuthenticatedStudent {
+export type AuthenticatedStudent = {
   userId: string
   cookie: string
   email: string
@@ -240,11 +240,11 @@ export async function createAuthenticatedStudent(options: {
   }
 }
 
-export async function cleanupUserByEmail(email: string) {
+export async function cleanupStudentByEmail(email: string) {
   await db.delete(studentTable).where(eq(studentTable.email, email))
 }
 
-export interface SeededCourseMaterial {
+export type SeededCourseMaterial = {
   id: string
   title: string
   courseId: string
@@ -293,7 +293,7 @@ export async function seedCourseMaterial(options: {
   }
 }
 
-export interface SeededQuestion {
+export type SeededQuestion = {
   id: string
   title: string
   body: string

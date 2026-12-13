@@ -2,7 +2,7 @@ import { createSign, generateKeyPairSync } from "node:crypto"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
 import { app } from "../../src/app.js"
 import {
-  cleanupUserByEmail,
+  cleanupStudentByEmail,
   createAuthenticatedStudent,
   createTestScope,
 } from "./fixtures.js"
@@ -54,7 +54,7 @@ describe("Auth API integration", () => {
   it("POST /api/auth/sign-up/email registers student and returns session cookie", async () => {
     const scope = createTestScope("auth_signup")
     const email = scope.email("student")
-    onTestFinished(() => cleanupUserByEmail(email))
+    onTestFinished(() => cleanupStudentByEmail(email))
 
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
@@ -104,7 +104,7 @@ describe("Auth API integration", () => {
     const scope = createTestScope("auth_lifecycle")
     const email = scope.email("lifecycle")
     const password = "LifecyclePassword123!"
-    onTestFinished(() => cleanupUserByEmail(email))
+    onTestFinished(() => cleanupStudentByEmail(email))
 
     // 1. Sign up first
     const signUpRes = await app.request("/api/auth/sign-up/email", {
@@ -256,7 +256,7 @@ describe("Auth API integration", () => {
     const scope = createTestScope("auth_google_cb")
     const email = scope.email("google")
     const googleSub = scope.id("google_sub")
-    onTestFinished(() => cleanupUserByEmail(email))
+    onTestFinished(() => cleanupStudentByEmail(email))
 
     const initRes = await app.request("/api/auth/sign-in/social", {
       method: "POST",
@@ -384,7 +384,7 @@ describe("Auth API integration", () => {
     const scope = createTestScope("auth_3001")
     const email = scope.email("port3001")
     const password = "Port3001Password123!"
-    onTestFinished(() => cleanupUserByEmail(email))
+    onTestFinished(() => cleanupStudentByEmail(email))
 
     // 1. Sign up with origin: http://localhost:3001
     const signUpRes = await app.request("/api/auth/sign-up/email", {

@@ -12,6 +12,7 @@
     "test:e2e": "turbo test:e2e",
     "test:coverage": "turbo test:coverage",
     "check-glossary": "tsx scripts/check-glossary.ts",
+    "check-glossary:test": "pnpm --filter @gibiverse/shared exec vitest run --root ../.. scripts/check-glossary.test.ts",
     "format": "turbo format",
     "format:check": "turbo format:check",
     "typecheck": "turbo typecheck",

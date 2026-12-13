@@ -50,6 +50,7 @@
       ]
     },
     "test": {
+      "cache": false,
       "env": [
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

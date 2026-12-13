@@ -1,7 +1,11 @@
 import { BookOpen } from "lucide-react"
 import { CatalogErrorState } from "@/components/catalog-error-state"
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
-import { getServerClient } from "@/lib/server-api-client"
+import {
+  getServerClient,
+  readJsonArrayOrEmpty,
+  readJsonArrayStrict,
+} from "@/lib/server-api-client"
 import { CourseMaterialCatalogClient } from "./course-material-catalog-client"
 import type { CatalogCourseMaterial } from "./presentation"
 import type { Course, University } from "@gibiverse/shared/types"
@@ -12,7 +16,7 @@ export default async function CourseMaterialsPage() {
   let universities: University[] = []
   let courses: Course[] = []
   let courseMaterials: CatalogCourseMaterial[] = []
-  let materialsFailed = false
+  let materialsFailed: boolean
 
   try {
     const client = await getServerClient()
@@ -22,38 +26,17 @@ export default async function CourseMaterialsPage() {
       client.api["course-materials"].$get({ query: {} }).catch(() => null),
     ])
 
-    if (univRes?.ok) {
-      try {
-        const data = await univRes.json()
-        if (Array.isArray(data)) universities = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
+    const [parsedUniversities, parsedCourses, parsedMaterials] =
+      await Promise.all([
+        readJsonArrayOrEmpty<University>(univRes),
+        readJsonArrayOrEmpty<Course>(courseRes),
+        readJsonArrayStrict<CatalogCourseMaterial>(materialsRes),
+      ])
 
-    if (courseRes?.ok) {
-      try {
-        const data = await courseRes.json()
-        if (Array.isArray(data)) courses = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
-
-    if (materialsRes?.ok) {
-      try {
-        const data = await materialsRes.json()
-        if (Array.isArray(data)) {
-          courseMaterials = data
-        } else {
-          materialsFailed = true
-        }
-      } catch {
-        materialsFailed = true
-      }
-    } else {
-      materialsFailed = true
-    }
+    universities = parsedUniversities
+    courses = parsedCourses
+    courseMaterials = parsedMaterials.data
+    materialsFailed = parsedMaterials.failed
   } catch {
     materialsFailed = true
   }

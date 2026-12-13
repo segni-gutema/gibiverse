@@ -1,7 +1,11 @@
 import { MessageSquareQuote } from "lucide-react"
 import { AskQuestionButton } from "@/components/ask-question-button"
 import { CatalogErrorState } from "@/components/catalog-error-state"
-import { getServerClient } from "@/lib/server-api-client"
+import {
+  getServerClient,
+  readJsonArrayOrEmpty,
+  readJsonArrayStrict,
+} from "@/lib/server-api-client"
 import { QuestionCatalogClient } from "./question-catalog-client"
 import type { CatalogQuestion } from "./presentation"
 import type { Course, University } from "@gibiverse/shared/types"
@@ -12,7 +16,7 @@ export default async function QuestionsPage() {
   let universities: University[] = []
   let courses: Course[] = []
   let questions: CatalogQuestion[] = []
-  let questionsFailed = false
+  let questionsFailed: boolean
 
   try {
     const client = await getServerClient()
@@ -22,38 +26,17 @@ export default async function QuestionsPage() {
       client.api.questions.$get({ query: {} }).catch(() => null),
     ])
 
-    if (univRes?.ok) {
-      try {
-        const data = await univRes.json()
-        if (Array.isArray(data)) universities = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
+    const [parsedUniversities, parsedCourses, parsedQuestions] =
+      await Promise.all([
+        readJsonArrayOrEmpty<University>(univRes),
+        readJsonArrayOrEmpty<Course>(courseRes),
+        readJsonArrayStrict<CatalogQuestion>(questionsRes),
+      ])
 
-    if (courseRes?.ok) {
-      try {
-        const data = await courseRes.json()
-        if (Array.isArray(data)) courses = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
-
-    if (questionsRes?.ok) {
-      try {
-        const data = await questionsRes.json()
-        if (Array.isArray(data)) {
-          questions = data
-        } else {
-          questionsFailed = true
-        }
-      } catch {
-        questionsFailed = true
-      }
-    } else {
-      questionsFailed = true
-    }
+    universities = parsedUniversities
+    courses = parsedCourses
+    questions = parsedQuestions.data
+    questionsFailed = parsedQuestions.failed
   } catch {
     questionsFailed = true
   }

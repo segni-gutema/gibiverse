@@ -7,11 +7,28 @@ const mockDepartmentsGet = vi.fn()
 const mockCoursesGet = vi.fn()
 const mockCourseMaterialsGet = vi.fn()
 const mockQuestionsGet = vi.fn()
+const mockSearchGet = vi.fn()
 const mockGetServerClient = vi.fn()
 
-vi.mock("@/lib/server-api-client", () => ({
-  getServerClient: () => mockGetServerClient(),
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
+  usePathname: () => "/search",
+  useSearchParams: () => new URLSearchParams(),
 }))
+
+vi.mock("@/lib/server-api-client", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../lib/server-api-client.js")
+  >("@/lib/server-api-client")
+  return {
+    ...actual,
+    getServerClient: () => mockGetServerClient(),
+  }
+})
 
 vi.mock("@/components/upload-course-material-button", () => ({
   UploadCourseMaterialButton: () => <button type="button">Upload</button>,
@@ -24,6 +41,7 @@ vi.mock("@/components/ask-question-button", () => ({
 import CourseMaterialsPage from "../../app/course-materials/page.js"
 import QuestionsPage from "../../app/questions/page.js"
 import CoursesPage from "../../app/courses/page.js"
+import SearchPage from "../../app/search/page.js"
 
 const sampleUniversities: University[] = [
   { id: "u-aau", name: "Addis Ababa University" },
@@ -59,6 +77,7 @@ beforeEach(() => {
       courses: { $get: mockCoursesGet },
       "course-materials": { $get: mockCourseMaterialsGet },
       questions: { $get: mockQuestionsGet },
+      search: { $get: mockSearchGet },
     },
   })
   mockUniversitiesGet.mockResolvedValue(jsonResponse(sampleUniversities))
@@ -66,6 +85,16 @@ beforeEach(() => {
   mockCoursesGet.mockResolvedValue(jsonResponse(sampleCourses))
   mockCourseMaterialsGet.mockResolvedValue(jsonResponse([]))
   mockQuestionsGet.mockResolvedValue(jsonResponse([]))
+  mockSearchGet.mockResolvedValue(
+    jsonResponse({
+      query: "algorithms",
+      type: "all",
+      counts: { all: 0, courseMaterials: 0, questions: 0, courses: 0 },
+      courseMaterials: [],
+      questions: [],
+      courses: [],
+    })
+  )
 })
 
 describe("SSR catalog pages distinguish API failures from empty catalogs", () => {
@@ -191,5 +220,50 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(screen.getByText("Data Structures")).toBeInTheDocument()
+  })
+
+  test("SearchPage renders error state on non-OK HTTP response when query is present", async () => {
+    mockSearchGet.mockResolvedValue(
+      jsonResponse({ error: "search down" }, { status: 500 })
+    )
+
+    render(
+      await SearchPage({
+        searchParams: Promise.resolve({ q: "algorithms" }),
+      })
+    )
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent(/could not load search results/i)
+    expect(screen.getByRole("button", { name: /try again/i })).toHaveAttribute(
+      "href",
+      "/search?q=algorithms"
+    )
+    expect(screen.queryByTestId("search-empty-state")).not.toBeInTheDocument()
+  })
+
+  test("SearchPage renders error state on network failure when query is present", async () => {
+    mockSearchGet.mockRejectedValue(new Error("ECONNREFUSED"))
+
+    render(
+      await SearchPage({
+        searchParams: Promise.resolve({ q: "algorithms" }),
+      })
+    )
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent(/could not load search results/i)
+    expect(screen.queryByTestId("search-empty-state")).not.toBeInTheDocument()
+  })
+
+  test("SearchPage renders empty state when query returns zero matches", async () => {
+    render(
+      await SearchPage({
+        searchParams: Promise.resolve({ q: "algorithms" }),
+      })
+    )
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByTestId("search-empty-state")).toBeInTheDocument()
   })
 })

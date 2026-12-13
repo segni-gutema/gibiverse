@@ -1,6 +1,10 @@
 import { Library } from "lucide-react"
 import { CatalogErrorState } from "@/components/catalog-error-state"
-import { getServerClient } from "@/lib/server-api-client"
+import {
+  getServerClient,
+  readJsonArrayOrEmpty,
+  readJsonArrayStrict,
+} from "@/lib/server-api-client"
 import { CourseDirectoryClient } from "./course-directory-client"
 import type { CourseSummary, Department, University } from "./presentation"
 
@@ -10,7 +14,7 @@ export default async function CoursesPage() {
   let universities: University[] = []
   let departments: Department[] = []
   let courses: CourseSummary[] = []
-  let coursesFailed = false
+  let coursesFailed: boolean
 
   try {
     const client = await getServerClient()
@@ -20,38 +24,17 @@ export default async function CoursesPage() {
       client.api.courses.$get({ query: {} }).catch(() => null),
     ])
 
-    if (univRes?.ok) {
-      try {
-        const data = await univRes.json()
-        if (Array.isArray(data)) universities = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
+    const [parsedUniversities, parsedDepartments, parsedCourses] =
+      await Promise.all([
+        readJsonArrayOrEmpty<University>(univRes),
+        readJsonArrayOrEmpty<Department>(deptRes),
+        readJsonArrayStrict<CourseSummary>(courseRes),
+      ])
 
-    if (deptRes?.ok) {
-      try {
-        const data = await deptRes.json()
-        if (Array.isArray(data)) departments = data
-      } catch {
-        // Keep supporting filter list empty on invalid payload
-      }
-    }
-
-    if (courseRes?.ok) {
-      try {
-        const data = await courseRes.json()
-        if (Array.isArray(data)) {
-          courses = data as CourseSummary[]
-        } else {
-          coursesFailed = true
-        }
-      } catch {
-        coursesFailed = true
-      }
-    } else {
-      coursesFailed = true
-    }
+    universities = parsedUniversities
+    departments = parsedDepartments
+    courses = parsedCourses.data
+    coursesFailed = parsedCourses.failed
   } catch {
     coursesFailed = true
   }

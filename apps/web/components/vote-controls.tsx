@@ -8,11 +8,12 @@ import type {
   VoteValue,
 } from "@gibiverse/shared/types"
 import { calculateVoteTransition } from "@gibiverse/shared/utils"
+import { cn } from "@gibiverse/ui/lib/utils"
 import { client } from "@gibiverse/api-client"
 import { useSession } from "@/lib/auth-client"
 import { buildSignInRedirectUrl } from "./vote-helpers"
 
-export interface VoteControlsProps {
+export type VoteControlsProps = {
   targetType: VoteTargetType
   targetId: string
   initialScore: number
@@ -92,6 +93,13 @@ export function VoteControls({
     onVoteChange?.(optimisticScore, nextVote)
     setIsSubmitting(true)
 
+    const revertVote = (message: string) => {
+      setScore(prevScore)
+      setActiveVote(prevVote)
+      onVoteChange?.(prevScore, prevVote)
+      setVoteError(message)
+    }
+
     try {
       const apiRes = await client.api.votes.$post({
         json: {
@@ -110,10 +118,7 @@ export function VoteControls({
           errorBody.error.trim().length > 0
             ? errorBody.error
             : null
-        setScore(prevScore)
-        setActiveVote(prevVote)
-        onVoteChange?.(prevScore, prevVote)
-        setVoteError(serverMessage ?? "Failed to save vote. Please try again.")
+        revertVote(serverMessage ?? "Failed to save vote. Please try again.")
         return
       }
       const res = await apiRes.json()
@@ -124,10 +129,7 @@ export function VoteControls({
       onVoteChange?.(res.score, confirmedVote)
     } catch {
       // Revert optimistic update on failure
-      setScore(prevScore)
-      setActiveVote(prevVote)
-      onVoteChange?.(prevScore, prevVote)
-      setVoteError("Failed to save vote. Please try again.")
+      revertVote("Failed to save vote. Please try again.")
     } finally {
       setIsSubmitting(false)
     }
@@ -161,13 +163,14 @@ export function VoteControls({
 
   return (
     <div
-      className={`inline-flex flex-col items-center gap-1 ${className}`}
+      className={cn("inline-flex flex-col items-center gap-1", className)}
       data-testid={`vote-controls-${targetId}`}
     >
       <div
-        className={`inline-flex items-center ${
+        className={cn(
+          "inline-flex items-center",
           isVertical ? "flex-col gap-1" : "flex-row gap-1.5"
-        }`}
+        )}
       >
         <button
           type="button"
@@ -180,13 +183,13 @@ export function VoteControls({
           aria-label="Upvote"
           aria-pressed={activeVote === 1}
           data-testid={`upvote-button-${targetId}`}
-          className={`${buttonBaseClasses} ${upvoteClasses}`}
+          className={cn(buttonBaseClasses, upvoteClasses)}
         >
           <ChevronUp className={iconClasses} aria-hidden="true" />
         </button>
 
         <span
-          className={`text-xs tabular-nums select-none ${scoreColor}`}
+          className={cn("text-xs tabular-nums select-none", scoreColor)}
           data-testid={`vote-score-${targetId}`}
         >
           {score}
@@ -203,7 +206,7 @@ export function VoteControls({
           aria-label="Downvote"
           aria-pressed={activeVote === -1}
           data-testid={`downvote-button-${targetId}`}
-          className={`${buttonBaseClasses} ${downvoteClasses}`}
+          className={cn(buttonBaseClasses, downvoteClasses)}
         >
           <ChevronDown className={iconClasses} aria-hidden="true" />
         </button>

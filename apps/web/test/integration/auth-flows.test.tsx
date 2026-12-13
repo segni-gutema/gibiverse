@@ -262,6 +262,9 @@ describe("GoogleAuthButton (MSW social OAuth initiation & failure)", () => {
     expect(button).toBeDisabled()
 
     deferred.resolve()
+    await waitFor(() => {
+      expect(button).not.toBeDisabled()
+    })
     expect(onError).not.toHaveBeenCalled()
   })
 

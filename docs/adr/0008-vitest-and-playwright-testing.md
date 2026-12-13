@@ -30,4 +30,4 @@ Replace `node:test` and host-binary database scripts with a unified testing stac
 - **Better test isolation:** `sequence.shuffle` and `onTestFinished` surface hidden state coupling early.
 - **Accurate frontend integration testing:** MSW and Testing Library test real component rendering, user interactions, and HTTP error paths without hitting a live database.
 - **Reproducible API integration & E2E environments:** Docker Compose (`postgres-test`) eliminates host PostgreSQL version drift, while `apps/api` integration tests remain uncached in Turborepo (`cache: false`).
-- **Migration window:** Existing `node:test` suites remain runnable via existing package scripts until migrated to Vitest in follow-up work.
+- **Legacy runner retired:** All workspace unit and integration suites run exclusively on Vitest (`node:test` and host-binary database scripts have been removed).

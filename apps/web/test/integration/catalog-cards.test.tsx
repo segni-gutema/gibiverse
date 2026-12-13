@@ -1,10 +1,16 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { expect, onTestFinished, test, vi } from "vitest"
+import { http, HttpResponse } from "msw"
+import { expect, test, vi } from "vitest"
 import { CourseMaterialCard } from "../../components/course-material-card.js"
 import { QuestionCard } from "../../components/question-card.js"
 import { CourseCard } from "../../components/course-card.js"
 import { CourseFilterToolbar } from "../../components/course-filter-toolbar.js"
+import { setupMswServer } from "./msw-server.js"
+
+setupMswServer(
+  http.get("*/api/auth/get-session", () => HttpResponse.json(null))
+)
 
 test("CourseMaterialCard renders title, university, course code, type pill, and link", () => {
   render(
@@ -29,13 +35,6 @@ test("CourseMaterialCard renders title, university, course code, type pill, and 
 })
 
 test("QuestionCard renders title, body, author, course code, answer count, and link", () => {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(JSON.stringify({}), { status: 200 })
-  )
-  onTestFinished(() => {
-    vi.restoreAllMocks()
-  })
-
   render(
     <QuestionCard
       question={{

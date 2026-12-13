@@ -1,5 +1,7 @@
+import fs from "node:fs/promises"
+import path from "node:path"
 import { Pool } from "pg"
-import { databaseUrl } from "./env.js"
+import { databaseUrl, storageLocalPath } from "./env.js"
 
 let sharedPool: Pool | null = null
 
@@ -16,6 +18,7 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
   if (emails.length === 0) return
   const pool = getDbPool()
   const client = await pool.connect()
+  let uploadedFilePaths: string[] = []
   try {
     await client.query("BEGIN")
 
@@ -69,6 +72,14 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
         [userIds]
       )
 
+      const { rows: materialRows } = await client.query<{
+        file_path: string
+      }>(
+        "SELECT file_path FROM course_material WHERE user_id = ANY($1::text[])",
+        [userIds]
+      )
+      uploadedFilePaths = materialRows.map((row) => row.file_path)
+
       await client.query(
         "DELETE FROM course_material WHERE user_id = ANY($1::text[])",
         [userIds]
@@ -86,6 +97,27 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
   } finally {
     client.release()
   }
+
+  await removeUploadedFiles(uploadedFilePaths)
+}
+
+async function removeUploadedFiles(relativePaths: string[]): Promise<void> {
+  if (relativePaths.length === 0) return
+  const baseDir = path.resolve(storageLocalPath)
+
+  await Promise.all(
+    relativePaths.map(async (relPath) => {
+      const targetPath = path.resolve(baseDir, relPath)
+      if (!targetPath.startsWith(`${baseDir}${path.sep}`)) {
+        return
+      }
+      await fs.rm(targetPath, { force: true }).catch(() => {})
+      const parentDir = path.dirname(targetPath)
+      if (parentDir !== baseDir) {
+        await fs.rmdir(parentDir).catch(() => {})
+      }
+    })
+  )
 }
 
 export async function closeDbPool(): Promise<void> {

@@ -30,7 +30,9 @@
     },
     "test:e2e": {
       "dependsOn": ["^build"],
-      "cache": false
+      "cache": false,
+      "env": ["STORAGE_LOCAL_PATH"],
+      "passThroughEnv": ["STORAGE_LOCAL_PATH"]
     },
     "test:coverage": {
       "env": [
