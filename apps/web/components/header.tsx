@@ -13,6 +13,8 @@ import {
   Library,
   MessageSquareQuote,
   Search,
+  LayoutDashboard,
+  Settings,
 } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { Input } from "@gibiverse/ui/components/input"
@@ -141,6 +143,74 @@ function HeaderSearchBar({
   )
 }
 
+function HeaderDashboardLinks({
+  isPrototypeDashboard,
+  pathname,
+  onNavigate,
+  variant = "dropdown",
+}: {
+  isPrototypeDashboard: boolean
+  pathname: string
+  onNavigate?: () => void
+  variant?: "dropdown" | "mobile"
+}) {
+  const searchParams = useSearchParams()
+  const activeVariant = searchParams.get("variant") ?? "Hybrid"
+  const activeSection = searchParams.get("section") ?? "contributions"
+
+  const contributionsHref = isPrototypeDashboard
+    ? `/prototype/dashboard?variant=${activeVariant}&section=contributions`
+    : "/dashboard"
+  const accountHref = isPrototypeDashboard
+    ? `/prototype/dashboard?variant=${activeVariant}&section=account`
+    : "/dashboard/account"
+
+  const isContributionsActive = isPrototypeDashboard
+    ? activeSection === "contributions"
+    : pathname === "/dashboard"
+  const isAccountActive = isPrototypeDashboard
+    ? activeSection === "account"
+    : pathname.startsWith("/dashboard/account")
+
+  const linkClass = (active: boolean) =>
+    cn(
+      "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+      active
+        ? "bg-accent font-semibold text-accent-foreground"
+        : "text-foreground/85 hover:bg-accent hover:text-accent-foreground"
+    )
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-0.5",
+        variant === "dropdown" ? "mb-1 border-b border-border pb-1" : "py-1"
+      )}
+    >
+      <Link
+        href={contributionsHref}
+        role={variant === "dropdown" ? "menuitem" : undefined}
+        onClick={onNavigate}
+        className={linkClass(isContributionsActive)}
+        data-testid={`header-contributions-link-${variant}`}
+      >
+        <LayoutDashboard className="size-4 text-muted-foreground" />
+        <span>Contributions</span>
+      </Link>
+      <Link
+        href={accountHref}
+        role={variant === "dropdown" ? "menuitem" : undefined}
+        onClick={onNavigate}
+        className={linkClass(isAccountActive)}
+        data-testid={`header-account-link-${variant}`}
+      >
+        <Settings className="size-4 text-muted-foreground" />
+        <span>Account Settings</span>
+      </Link>
+    </div>
+  )
+}
+
 export function Header() {
   const pathname = usePathname()
   const router = useRouter()
@@ -148,6 +218,9 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [avatarMenuOpen, setAvatarMenuOpen] = React.useState(false)
   const avatarMenuRef = React.useRef<HTMLDivElement>(null)
+  const isPrototypeDashboard =
+    process.env.NODE_ENV !== "production" &&
+    pathname.startsWith("/prototype/dashboard")
 
   // Close avatar dropdown when clicking outside
   React.useEffect(() => {
@@ -179,7 +252,16 @@ export function Header() {
     router.refresh()
   }
 
-  const student = session?.user
+  const student =
+    session?.user ??
+    (isPrototypeDashboard
+      ? {
+          name: "Abebe Kebede",
+          email: "abebe.kebede@aau.edu.et",
+          image: null,
+        }
+      : undefined)
+  const showPendingAuth = isPending && !isPrototypeDashboard
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -238,7 +320,7 @@ export function Header() {
 
         {/* Desktop Auth Controls */}
         <div className="hidden items-center gap-3 md:flex">
-          {isPending ? (
+          {showPendingAuth ? (
             <div className="h-8 w-20 animate-pulse rounded-md bg-muted" />
           ) : student ? (
             /* Authenticated Student Avatar Menu */
@@ -263,13 +345,28 @@ export function Header() {
                   data-testid="student-avatar-menu"
                 >
                   <div className="mb-1 border-b border-border px-3 py-2">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {student.name}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {student.name}
+                      </p>
+                      {isPrototypeDashboard && !session?.user && (
+                        <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+                          Demo
+                        </span>
+                      )}
+                    </div>
                     <p className="truncate text-xs text-muted-foreground">
                       {student.email}
                     </p>
                   </div>
+                  <React.Suspense fallback={null}>
+                    <HeaderDashboardLinks
+                      isPrototypeDashboard={isPrototypeDashboard}
+                      pathname={pathname}
+                      onNavigate={() => setAvatarMenuOpen(false)}
+                      variant="dropdown"
+                    />
+                  </React.Suspense>
                   <button
                     type="button"
                     onClick={handleSignOut}
@@ -369,6 +466,14 @@ export function Header() {
                     </p>
                   </div>
                 </div>
+                <React.Suspense fallback={null}>
+                  <HeaderDashboardLinks
+                    isPrototypeDashboard={isPrototypeDashboard}
+                    pathname={pathname}
+                    onNavigate={() => setMobileMenuOpen(false)}
+                    variant="mobile"
+                  />
+                </React.Suspense>
                 <Button
                   variant="outline"
                   className="w-full justify-start text-destructive hover:bg-destructive/10"
