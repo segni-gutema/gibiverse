@@ -34,9 +34,21 @@ _Avoid_: Term, quarter, separate year/semester
 
 ### People
 
+**User**:
+An authenticated person on Gibiverse with an assigned role such as Student.
+_Avoid_: Member
+
+**Account**:
+A user's authentication identity, sign-in credentials, and private account settings.
+_Avoid_: Profile
+
 **Student**:
-A university learner using the platform. An authenticated user who can upload course materials, ask questions, post answers, and vote.
-_Avoid_: User, member, account, profile
+A user role granting contributor permissions to upload course materials, ask questions, post answers, and accept answers.
+_Avoid_: Member
+
+**Profile**:
+A user's public-facing identity and showcase (deferred out of v2; distinct from private account settings).
+_Avoid_: Public profile, bio
 
 ### Q&A
 
@@ -52,10 +64,14 @@ _Avoid_: Post, thread, topic
 A response to a question, posted by any student.
 _Avoid_: Reply, comment, response
 
+**Attachment**:
+An image attached to a question or answer to illustrate a problem, diagram, or worked answer (image-only in v2).
+_Avoid_: Upload, file, media
+
 **Accepted Answer**:
 The single answer the question author marks as best. At most one per question.
 _Avoid_: Best answer, correct answer, solution
 
 **Vote**:
-An upvote (+1) or downvote (−1) cast by a student on a question or answer. One vote per student per target, togglable.
+An upvote (+1) or downvote (−1) cast by a student on a question or answer. One vote per student per target, togglable _(deferred out of v2)_.
 _Avoid_: Like, reaction, rating
