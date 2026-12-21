@@ -18,12 +18,7 @@ import {
   PrototypeSwitcher,
   type PrototypeVariantOption,
 } from "@/components/prototype-switcher"
-import {
-  FilterBarA,
-  GalleryA,
-  UploadTrayA,
-  AttachmentBadgeA,
-} from "./variant-a"
+import { FilterBarA, GalleryA, AttachmentBadgeA } from "./variant-a"
 import {
   FilterBarB,
   GalleryB,
@@ -57,7 +52,7 @@ const KITS: Record<string, VariantKit> = {
   A: {
     FilterBar: FilterBarA,
     Gallery: GalleryA,
-    UploadTray: UploadTrayA,
+    UploadTray: UploadTrayB,
     AttachmentBadge: AttachmentBadgeA,
     badgePlacement: "header",
   },

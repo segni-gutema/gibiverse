@@ -3,9 +3,10 @@
 
 // PROTOTYPE ONLY — Variant A: "Labelled two-tier toolbar"
 // - Row 1: sort / type pills + unanswered toggle + reset
-// - Row 2: University + Course/Department comboboxes inside a labelled muted panel
+// - Row 2: compact labelled University + Course/Department comboboxes in a muted panel
 // - Gallery: captioned 2-column grid; lightbox with overlaid side arrows
-// - Upload tray: stacked rows (thumbnail + alt-text input + remove)
+// - Upload tray: borrowed from Variant B (chip strip + one alt-text field) per the
+//   #147 review — the A-kit uses UploadTrayB below in page.tsx
 
 import * as React from "react"
 import {
@@ -192,9 +193,9 @@ export function FilterBarA({
       </div>
 
       {/* Tier 2 — labelled academic pickers */}
-      <div className="rounded-lg border border-border bg-muted/30 p-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="rounded-lg border border-border bg-muted/30 p-2.5">
+        <div className="flex flex-wrap items-end gap-2.5">
+          <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-64">
             <label
               htmlFor="a-university"
               className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
@@ -215,7 +216,7 @@ export function FilterBarA({
           </div>
 
           {isCourses ? (
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-64">
               <label
                 htmlFor="a-department"
                 className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
@@ -239,7 +240,7 @@ export function FilterBarA({
               />
             </div>
           ) : (
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-64">
               <label
                 htmlFor="a-course"
                 className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
