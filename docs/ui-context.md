@@ -70,6 +70,31 @@ Base `--radius` is `0.625rem` (`10px`).
 | App Shell | Single-column flex layout (`apps/web/app/layout.tsx`) | Sticky/top `<Header />` + `<main className="flex-1">`. **No persistent sidebar** and no global footer. |
 | Navbar (`Header`) | `apps/web/components/header.tsx` | Brand link (`/`), primary nav links (`/courses`, `/course-materials`, `/questions`, `/search`), theme toggle, and auth actions (`/sign-in`, `/sign-up`, or signed-in Student menu). |
 | Sidebar Behavior | **None** | Do not add a persistent left/right app sidebar. Use top filter toolbars (`course-filter-toolbar.tsx`) on catalog pages instead. |
-| Catalog Pages | `/courses`, `/course-materials`, `/questions`, `/search` | Centered container (`max-w-7xl`), page header + action button, filter toolbar (`Select` / `Popover`), and responsive card grid/list. |
+| Catalog Pages | `/courses`, `/course-materials`, `/questions`, `/search` | Centered container (`max-w-7xl`), page header + action button, two-tier inline filter toolbar (see [Academic Pickers & Attachments](#academic-pickers--attachments-v2)), and responsive card grid/list. |
 | Detail Pages | `/courses/[id]`, `/course-materials/[id]`, `/questions/[id]` | Breadcrumb/course context header, main content or file previewer (`pdf`, `docx`, `image`, download fallback), and stacked discussion/answer cards. |
-| Modals & Creation Flows | `Dialog` (`@gibiverse/ui/components/dialog`) & dedicated routes | Quick-create dialogs (`ask-question-dialog.tsx`) and dedicated routes (`/questions/ask`, `/course-materials/upload`) both use `University -> Course` pickers (`course-picker.tsx`). |
+| Modals & Creation Flows | `Dialog` (`@gibiverse/ui/components/dialog`) & dedicated routes | Quick-create dialogs (`ask-question-dialog.tsx`) and dedicated routes (`/questions/ask`, `/course-materials/upload`) both use `University -> Course` pickers (`course-picker.tsx`). `/questions/ask` and answer composers use the shared `MarkdownComposer` with the chip-strip upload tray. |
+
+## Academic Pickers & Attachments (v2)
+
+Visual decisions locked by the throwaway prototype on branch `prototype/qa-pickers-and-attachments` (route `/prototype/qa-surfaces`, verified on desktop and mobile). Variant A won, with two review adjustments: **compact pickers** (`sm:w-64`, not full-width) and **Variant B's chip-strip upload tray** in the composer.
+
+### Inline Academic Pickers
+
+| Concern | Decision |
+| --- | --- |
+| Placement | Always visible above the results (never behind a popover or collapsed panel) on `/course-materials`, `/questions`, `/courses`, and `/search` result tabs. |
+| Toolbar (two tiers) | Tier 1: wrapping row of outline pill `ToggleGroup`s (`size="sm"`, `spacing={2}`, active item `ACTIVE_TOGGLE_CLASSES` from `apps/web/lib/toggle-styles.ts`) for material type, sort, the `Unanswered` boolean pill, and `Reset`. Tier 2: `rounded-lg border border-border bg-muted/30 p-2.5` panel with a wrapping row (`flex flex-wrap items-end gap-2.5`) of compact labelled pickers (`w-full sm:w-64`). |
+| Picker field | Label above the control (`text-xs font-semibold text-foreground/80` + `lucide-react` icon: `GraduationCap` for University, `BookOpen` for Course/Department). Combobox trigger uses compact density (`h-8`). |
+| Which pickers | `University` + `Course` on `/course-materials`, `/questions`, and `/search` (`course-materials` / `questions` tabs); `University` + `Department` on `/courses` and `/search` (`courses` tab). |
+| Cascade | `Course` and `Department` are disabled until a `University` is selected. Changing `University` clears the dependent picker; clearing `University` disables and clears it. |
+| Data & states | Universities and departments filter client-side; courses are server-backed (`GET /api/courses?q=`, `200ms` debounce, `pageSize=20`). The listbox shows `Loading…`, an empty message, an inline error with Retry, and a `Showing first 20 matches — keep typing to narrow` footer when truncated. A pre-selected course hydrates its label. |
+| Sort & toggles | Questions/materials: `Newest` / `Oldest`. Courses: `Code A–Z` / `Most Materials` / `Most Q&A`. Search defaults to `Relevance`. `Unanswered` is a standalone boolean pill, not a sort option. |
+
+### Q&A Image Attachments
+
+| Surface | Decision |
+| --- | --- |
+| Detail gallery | Below the Markdown body. 1 image: aspect-preserved frame (`object-contain`, `max-h-[420px]`). 2–4 images: 2-column grid (`grid gap-3 sm:grid-cols-2`) with `aspect-[4/3] object-cover` thumbnails. Plain `<img loading="lazy" decoding="async">` (not `next/image`). Caption strip below each image shows the alt text or italic `No alt text` (a single image's caption renders only when alt text exists). |
+| Lightbox | `Dialog` (`@gibiverse/ui/components/dialog`, widened with `sm:max-w-*`) with overlaid side arrow buttons, `←`/`→` navigation (capture-phase `keydown` listener — Base UI stops bubble propagation), `n / total` counter, caption, and an `Open original` link. |
+| Question card | `QuestionCard` shows a lightweight count pill (`ImageIcon` + count, `rounded-full bg-secondary text-secondary-foreground`) only when `attachmentCount > 0`; cards never render thumbnails. |
+| Composer tray | Chip strip of `size-20` square thumbnails with a per-chip remove button and an `Add image` dashed tile (hidden at 4 images). Selecting a chip reveals a single `Input` for that image's alt text (optional, max 300 chars). Limits: max 4 images, max 5 MB each, PNG/JPEG/WebP; blank alt text falls back to `Attachment <n> for <question title>`. |
