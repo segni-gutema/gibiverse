@@ -20,6 +20,15 @@ function extractVerificationUrl(text: string): string {
   return match![0]
 }
 
+function extractResetPasswordUrl(text: string): string {
+  const match = text.match(/https?:\/\/\S+reset-password\/\S*/)
+  expect(
+    match?.[0],
+    `Expected reset password URL in email text: ${text}`
+  ).toBeTruthy()
+  return match![0]
+}
+
 function toBase64Url(input: Buffer | string): string {
   return Buffer.from(input)
     .toString("base64")
@@ -581,5 +590,178 @@ describe("Auth API integration", () => {
       }),
     })
     expect(socialRes.status).toBe(200)
+  })
+
+  it("two-step password reset sends reset email, sets new password, and revokes existing sessions", async () => {
+    const scope = createTestScope("auth_reset")
+    const oldPassword = "OldPassword123!"
+    const student = await createAuthenticatedStudent({
+      scope,
+      label: "reset",
+      password: oldPassword,
+    })
+    const newPassword = "NewSecurePassword456!"
+
+    const sink = new SinkEmailProvider()
+    const testApp = createApp({ email: sink })
+
+    // Verify existing session is currently active
+    const beforeSessionRes = await testApp.request("/api/auth/get-session", {
+      headers: { cookie: student.cookie },
+    })
+    expect(beforeSessionRes.status).toBe(200)
+    const beforeSession = (await beforeSessionRes.json()) as {
+      user?: { id: string }
+    } | null
+    expect(beforeSession?.user?.id).toBe(student.userId)
+
+    // 1. Request password reset
+    const requestRes = await testApp.request(
+      "/api/auth/request-password-reset",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          email: student.email,
+          redirectTo: "/reset-password",
+        }),
+      }
+    )
+    expect(requestRes.status).toBe(200)
+
+    await vi.waitFor(() => {
+      expect(sink.getMessages()).toHaveLength(1)
+    })
+
+    const listRes = await testApp.request(
+      `/api/test-emails?to=${encodeURIComponent(student.email)}`
+    )
+    expect(listRes.status).toBe(200)
+    const listBody = (await listRes.json()) as {
+      emails: Array<{ subject: string; text: string }>
+    }
+    expect(listBody.emails).toHaveLength(1)
+    expect(listBody.emails[0]?.subject).toMatch(/reset/i)
+
+    // 2. Follow token verification callback link
+    const resetCallbackUrl = extractResetPasswordUrl(listBody.emails[0]!.text)
+    const parsedCallback = new URL(resetCallbackUrl)
+    const callbackRes = await testApp.request(
+      `${parsedCallback.pathname}${parsedCallback.search}`,
+      {
+        method: "GET",
+        redirect: "manual",
+      }
+    )
+    expect(callbackRes.status).toBe(302)
+    const location = callbackRes.headers.get("location")
+    expect(location).toBeTruthy()
+    const redirectUrl = new URL(location!, "http://localhost:3000")
+    expect(redirectUrl.pathname).toBe("/reset-password")
+    const token = redirectUrl.searchParams.get("token")
+    expect(token).toBeTruthy()
+
+    // 3. Complete reset with new password
+    const resetRes = await testApp.request("/api/auth/reset-password", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        newPassword,
+        token,
+      }),
+    })
+    expect(resetRes.status).toBe(200)
+
+    // 4. Existing session must be revoked
+    const afterSessionRes = await testApp.request("/api/auth/get-session", {
+      headers: { cookie: student.cookie },
+    })
+    const afterSession = (await afterSessionRes.json()) as {
+      user?: { id: string }
+    } | null
+    expect(afterSession).toBeNull()
+
+    // 5. Old password fails, new password succeeds
+    const oldSignInRes = await testApp.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        email: student.email,
+        password: oldPassword,
+      }),
+    })
+    expect(oldSignInRes.status).toBe(401)
+
+    const newSignInRes = await testApp.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        email: student.email,
+        password: newPassword,
+      }),
+    })
+    expect(newSignInRes.status).toBe(200)
+
+    // 6. Reusing the same token fails with 400
+    const reuseRes = await testApp.request("/api/auth/reset-password", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        newPassword: "AnotherPassword789!",
+        token,
+      }),
+    })
+    expect(reuseRes.status).toBe(400)
+  })
+
+  it("password reset returns generic 200 for unknown email without sending mail and redirects invalid tokens to error=INVALID_TOKEN", async () => {
+    const sink = new SinkEmailProvider()
+    const testApp = createApp({ email: sink })
+
+    const unknownRes = await testApp.request(
+      "/api/auth/request-password-reset",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          email: "nobody-here@university.edu",
+          redirectTo: "/reset-password",
+        }),
+      }
+    )
+    expect(unknownRes.status).toBe(200)
+    expect(sink.getMessages()).toHaveLength(0)
+
+    const badCallbackRes = await testApp.request(
+      "/api/auth/reset-password/not-a-real-token?callbackURL=%2Freset-password",
+      {
+        method: "GET",
+        redirect: "manual",
+      }
+    )
+    expect(badCallbackRes.status).toBe(302)
+    const location = badCallbackRes.headers.get("location")
+    expect(location).toBeTruthy()
+    const redirectUrl = new URL(location!, "http://localhost:3000")
+    expect(redirectUrl.pathname).toBe("/reset-password")
+    expect(redirectUrl.searchParams.get("error")).toBe("INVALID_TOKEN")
   })
 })

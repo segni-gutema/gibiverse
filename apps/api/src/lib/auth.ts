@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import defaultDb from "../db/index.js"
 import * as schema from "../db/schema/index.js"
 import {
+  buildPasswordResetEmail,
   buildVerificationEmail,
   defaultEmailProvider,
   dispatchEmail,
@@ -33,6 +34,18 @@ export function createAuth(options: CreateAuthOptions = {}) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: 3600, // 1 hour
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        dispatchEmail(
+          resolvedEmail,
+          buildPasswordResetEmail({
+            to: user.email,
+            url,
+            userName: user.name,
+          })
+        )
+      },
     },
     emailVerification: {
       sendOnSignUp: true,

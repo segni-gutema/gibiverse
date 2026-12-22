@@ -20,6 +20,7 @@ function SignInForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get("callbackUrl") || "/"
+  const resetSuccess = searchParams.get("reset") === "success"
 
   const { data: session, isPending: isSessionPending } = useSession()
 
@@ -144,6 +145,19 @@ function SignInForm() {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
+        {resetSuccess && !errorMessage && (
+          <div
+            className="mb-4 flex items-center gap-2 rounded-lg bg-primary/10 p-3 text-sm text-primary"
+            role="status"
+          >
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>
+              Your password has been reset. Please sign in with your new
+              password.
+            </span>
+          </div>
+        )}
+
         {errorMessage && (
           <div
             className="mb-4 space-y-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
@@ -236,6 +250,12 @@ function SignInForm() {
               >
                 Password
               </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
             <input
               id="password"

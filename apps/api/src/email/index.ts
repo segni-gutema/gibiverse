@@ -13,7 +13,7 @@ export { BrevoEmailProvider, parseSenderAddress } from "./brevo.js"
 export { ResendEmailProvider } from "./resend.js"
 export { SmtpEmailProvider } from "./smtp.js"
 export { ConsoleEmailProvider } from "./console.js"
-export { buildVerificationEmail } from "./templates.js"
+export { buildPasswordResetEmail, buildVerificationEmail } from "./templates.js"
 
 export function createEmailProvider(
   config: ApiEnv["email"] = env.email

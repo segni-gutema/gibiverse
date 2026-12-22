@@ -6,6 +6,7 @@ import {
   ResendEmailProvider,
   SinkEmailProvider,
   SmtpEmailProvider,
+  buildPasswordResetEmail,
   buildVerificationEmail,
   createEmailProvider,
   dispatchEmail,
@@ -50,6 +51,28 @@ describe("buildVerificationEmail", () => {
     expect(msg.html).toContain("Hi Alice &lt;CS&gt;,")
     expect(msg.html).toContain(
       "https://app.example.com/api/auth/verify-email?token=abc&amp;next=/"
+    )
+  })
+})
+
+describe("buildPasswordResetEmail", () => {
+  it("formats html and text with escaped content and 1-hour expiry note", () => {
+    const msg = buildPasswordResetEmail({
+      to: "student@example.edu",
+      url: "https://app.example.com/api/auth/reset-password/tok123?callbackURL=%2Freset-password&foo=bar",
+      userName: "Bob <EE>",
+    })
+
+    expect(msg.to).toBe("student@example.edu")
+    expect(msg.subject).toMatch(/reset/i)
+    expect(msg.text).toContain("Hi Bob <EE>,")
+    expect(msg.text).toContain("1 hour")
+    expect(msg.text).toContain(
+      "https://app.example.com/api/auth/reset-password/tok123?callbackURL=%2Freset-password&foo=bar"
+    )
+    expect(msg.html).toContain("Hi Bob &lt;EE&gt;,")
+    expect(msg.html).toContain(
+      "https://app.example.com/api/auth/reset-password/tok123?callbackURL=%2Freset-password&amp;foo=bar"
     )
   })
 })

@@ -47,6 +47,35 @@ export async function fetchVerificationUrl(
   return verificationUrl!
 }
 
+export async function fetchResetPasswordUrl(
+  page: Page,
+  email: string
+): Promise<string> {
+  let resetUrl: string | null = null
+
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(
+          `/api/test-emails?to=${encodeURIComponent(email)}`
+        )
+        if (!res.ok()) return null
+        const body = (await res.json()) as {
+          emails?: Array<{ text?: string }>
+        }
+        const messages = body.emails ?? []
+        const latest = messages[messages.length - 1]
+        const match = latest?.text?.match(/https?:\/\/\S+reset-password\/\S*/)
+        resetUrl = match?.[0] ?? null
+        return resetUrl
+      },
+      { timeout: 10_000 }
+    )
+    .toBeTruthy()
+
+  return resetUrl!
+}
+
 export async function signUpStudentViaUi(
   page: Page,
   student: StudentCredentials

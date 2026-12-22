@@ -48,3 +48,21 @@ test("Unauthenticated student visiting /sign-in is allowed through", () => {
   // Returns next() with no redirect
   expect(res.headers.get("location")).toBeNull()
 })
+
+test("Unauthenticated and authenticated visitors can access /forgot-password and /reset-password", () => {
+  for (const path of [
+    "/forgot-password",
+    "/reset-password?token=abc",
+    "/reset-password?error=INVALID_TOKEN",
+  ]) {
+    const anonReq = new NextRequest(`http://localhost:3000${path}`)
+    expect(proxy(anonReq).headers.get("location")).toBeNull()
+
+    const authReq = new NextRequest(`http://localhost:3000${path}`, {
+      headers: {
+        cookie: "better-auth.session_token=test-token-12345",
+      },
+    })
+    expect(proxy(authReq).headers.get("location")).toBeNull()
+  }
+})
