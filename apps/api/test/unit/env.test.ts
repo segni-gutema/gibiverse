@@ -58,10 +58,16 @@ describe("parseEnv", () => {
   })
 
   it("rejects missing or test fallback secrets in production", () => {
+    const validProdBase = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+      BETTER_AUTH_URL: "https://app.example.com",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
+    }
+
     expect(() =>
       parseEnv({
-        NODE_ENV: "production",
-        DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+        ...validProdBase,
         GOOGLE_CLIENT_ID: "real-google-id",
         GOOGLE_CLIENT_SECRET: "real-google-secret",
       })
@@ -69,8 +75,7 @@ describe("parseEnv", () => {
 
     expect(() =>
       parseEnv({
-        NODE_ENV: "production",
-        DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+        ...validProdBase,
         BETTER_AUTH_SECRET: "ci-test-secret-32-bytes-long-pad",
         GOOGLE_CLIENT_ID: "real-google-id",
         GOOGLE_CLIENT_SECRET: "real-google-secret",
@@ -79,8 +84,7 @@ describe("parseEnv", () => {
 
     expect(() =>
       parseEnv({
-        NODE_ENV: "production",
-        DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+        ...validProdBase,
         BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
         GOOGLE_CLIENT_ID: "ci-test-google-client-id",
         GOOGLE_CLIENT_SECRET: "real-google-secret",
@@ -89,8 +93,7 @@ describe("parseEnv", () => {
 
     expect(() =>
       parseEnv({
-        NODE_ENV: "production",
-        DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+        ...validProdBase,
         BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
         GOOGLE_CLIENT_ID: "real-google-id",
         GOOGLE_CLIENT_SECRET: "ci-test-google-client-secret",
@@ -100,11 +103,88 @@ describe("parseEnv", () => {
     expect(() =>
       parseEnv({
         NODE_ENV: "production",
+        BETTER_AUTH_URL: "https://app.example.com",
+        BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
         BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
         GOOGLE_CLIENT_ID: "real-google-id",
         GOOGLE_CLIENT_SECRET: "real-google-secret",
       })
     ).toThrow(/DATABASE_URL/)
+  })
+
+  it("rejects missing, non-HTTPS, wildcard, or invalid BETTER_AUTH_URL in production", () => {
+    const validProdBase = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+      BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
+      GOOGLE_CLIENT_ID: "real-google-id",
+      GOOGLE_CLIENT_SECRET: "real-google-secret",
+    }
+
+    expect(() => parseEnv(validProdBase)).toThrow(/BETTER_AUTH_URL/)
+    expect(() =>
+      parseEnv({ ...validProdBase, BETTER_AUTH_URL: "   " })
+    ).toThrow(/BETTER_AUTH_URL/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_URL: "http://app.example.com",
+      })
+    ).toThrow(/BETTER_AUTH_URL/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_URL: "https://*.example.com",
+      })
+    ).toThrow(/BETTER_AUTH_URL/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_URL: "not-a-url",
+      })
+    ).toThrow(/BETTER_AUTH_URL/)
+  })
+
+  it("rejects missing, non-HTTPS, wildcard, or invalid BETTER_AUTH_TRUSTED_ORIGINS in production", () => {
+    const validProdBase = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+      BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
+      BETTER_AUTH_URL: "https://app.example.com",
+      GOOGLE_CLIENT_ID: "real-google-id",
+      GOOGLE_CLIENT_SECRET: "real-google-secret",
+    }
+
+    expect(() => parseEnv(validProdBase)).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
+    expect(() =>
+      parseEnv({ ...validProdBase, BETTER_AUTH_TRUSTED_ORIGINS: " , , " })
+    ).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_TRUSTED_ORIGINS:
+          "https://app.example.com, http://insecure.example.com",
+      })
+    ).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_TRUSTED_ORIGINS: "https://*.vercel.app",
+      })
+    ).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_TRUSTED_ORIGINS: "*",
+      })
+    ).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        BETTER_AUTH_TRUSTED_ORIGINS: "not-a-valid-origin",
+      })
+    ).toThrow(/BETTER_AUTH_TRUSTED_ORIGINS/)
   })
 
   it("accepts valid production configuration", () => {
@@ -113,11 +193,18 @@ describe("parseEnv", () => {
       DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
       BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
       BETTER_AUTH_URL: "https://app.example.com",
+      BETTER_AUTH_TRUSTED_ORIGINS:
+        "https://app.example.com, https://api.example.com",
       GOOGLE_CLIENT_ID: "real-google-id",
       GOOGLE_CLIENT_SECRET: "real-google-secret",
     })
 
     expect(config.isProduction).toBe(true)
     expect(config.betterAuth.secret).toBe("a-real-32-character-secret-value!")
+    expect(config.betterAuth.url).toBe("https://app.example.com")
+    expect(config.betterAuth.trustedOrigins).toEqual([
+      "https://app.example.com",
+      "https://api.example.com",
+    ])
   })
 })

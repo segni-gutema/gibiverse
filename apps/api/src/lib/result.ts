@@ -17,7 +17,7 @@ export function studentFromUser(
   return { id: user.id, name: user.name }
 }
 
-export type ErrorCode = "validation" | "not_found" | "forbidden"
+export type ErrorCode = "validation" | "not_found" | "forbidden" | "conflict"
 
 export type DomainError = {
   code: ErrorCode
@@ -35,8 +35,9 @@ export function err<T = never>(code: ErrorCode, message: string): Result<T> {
   return { ok: false, error: { code, message } }
 }
 
-export function statusFor(error: DomainError): 400 | 403 | 404 {
+export function statusFor(error: DomainError): 400 | 403 | 404 | 409 {
   if (error.code === "not_found") return 404
   if (error.code === "forbidden") return 403
+  if (error.code === "conflict") return 409
   return 400
 }

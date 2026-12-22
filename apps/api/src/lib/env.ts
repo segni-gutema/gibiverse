@@ -25,11 +25,7 @@ const rawEnvSchema = z.object({
   PGPASSWORD: z.string().min(1).optional().default("test"),
   PGDATABASE: z.string().min(1).optional().default("gibiverse"),
   BETTER_AUTH_SECRET: z.string().min(1).optional(),
-  BETTER_AUTH_URL: z
-    .string()
-    .min(1)
-    .optional()
-    .default("http://localhost:3000"),
+  BETTER_AUTH_URL: z.string().min(1).optional(),
   BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
@@ -87,9 +83,31 @@ function resolveSecret(
   return value
 }
 
+function assertHttpsNonWildcardOrigin(name: string, origin: string): void {
+  if (origin.includes("*")) {
+    throw new Error(
+      `${name} must not contain wildcard origins when NODE_ENV=production`
+    )
+  }
+
+  let parsedUrl: URL
+  try {
+    parsedUrl = new URL(origin)
+  } catch {
+    throw new Error(
+      `${name} must be a valid HTTPS origin when NODE_ENV=production`
+    )
+  }
+
+  if (parsedUrl.protocol !== "https:") {
+    throw new Error(`${name} must use https:// when NODE_ENV=production`)
+  }
+}
+
 /**
  * Parses and validates API environment variables.
- * Rejects missing or test-fallback secrets when NODE_ENV === "production".
+ * Rejects missing or test-fallback secrets and non-HTTPS or wildcard auth
+ * origins when NODE_ENV === "production".
  */
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
   const normalized = {
@@ -142,11 +160,35 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     isProduction
   )
 
+  if (isProduction && !parsed.BETTER_AUTH_URL) {
+    throw new Error("BETTER_AUTH_URL must be set when NODE_ENV=production")
+  }
+  const betterAuthUrl = parsed.BETTER_AUTH_URL ?? "http://localhost:3000"
+  if (isProduction) {
+    assertHttpsNonWildcardOrigin("BETTER_AUTH_URL", betterAuthUrl)
+  }
+
   const trustedOrigins = parsed.BETTER_AUTH_TRUSTED_ORIGINS
     ? parsed.BETTER_AUTH_TRUSTED_ORIGINS.split(",")
         .map((origin) => origin.trim())
         .filter((origin) => origin.length > 0)
-    : DEFAULT_TRUSTED_ORIGINS
+    : undefined
+
+  if (isProduction) {
+    if (!trustedOrigins || trustedOrigins.length === 0) {
+      throw new Error(
+        "BETTER_AUTH_TRUSTED_ORIGINS must be set when NODE_ENV=production"
+      )
+    }
+    for (const origin of trustedOrigins) {
+      assertHttpsNonWildcardOrigin("BETTER_AUTH_TRUSTED_ORIGINS", origin)
+    }
+  }
+
+  const resolvedTrustedOrigins =
+    trustedOrigins && trustedOrigins.length > 0
+      ? trustedOrigins
+      : DEFAULT_TRUSTED_ORIGINS
 
   const databaseUrl =
     parsed.DATABASE_URL ??
@@ -166,8 +208,8 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     },
     betterAuth: {
       secret,
-      url: parsed.BETTER_AUTH_URL,
-      trustedOrigins,
+      url: betterAuthUrl,
+      trustedOrigins: resolvedTrustedOrigins,
     },
     google: {
       clientId: googleClientId,
