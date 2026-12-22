@@ -33,7 +33,37 @@ test.describe("Student authentication flows", () => {
     await expect(page.getByTestId("student-avatar-trigger")).toBeVisible()
   })
 
-  test("Student registration shows an error for duplicate email", async ({
+  test("Unverified Student sign-in is blocked with resend prompt", async ({
+    page,
+    studentCredentials,
+  }) => {
+    await page.goto("/sign-up")
+    await page.getByLabel("Full name").fill(studentCredentials.name)
+    await page.getByLabel("Email address").fill(studentCredentials.email)
+    await page.getByLabel("Password").fill(studentCredentials.password)
+    await page.getByRole("button", { name: "Register as Student" }).click()
+    await expect(
+      page.getByRole("heading", { name: "Check your email" })
+    ).toBeVisible()
+
+    await page.goto("/sign-in")
+    await page.getByLabel("Email address").fill(studentCredentials.email)
+    await page.getByLabel("Password").fill(studentCredentials.password)
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Sign In" })
+      .click()
+
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      /verify your email address/i
+    )
+    await expect(
+      page.getByRole("button", { name: /resend verification email/i })
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/sign-in/)
+  })
+
+  test("Student registration shows generic confirmation for duplicate email", async ({
     page,
     seedStudent,
   }) => {
@@ -45,8 +75,10 @@ test.describe("Student authentication flows", () => {
     await page.getByLabel("Password").fill(existingStudent.password)
     await page.getByRole("button", { name: "Register as Student" }).click()
 
-    await expect(page.getByRole("main").getByRole("alert")).toBeVisible()
-    await expect(page).toHaveURL(/\/sign-up/)
+    await expect(
+      page.getByRole("heading", { name: "Check your email" })
+    ).toBeVisible()
+    await expect(page.getByTestId("student-avatar-trigger")).toHaveCount(0)
   })
 
   test("Google OAuth sign-in initiates redirect to accounts.google.com", async ({

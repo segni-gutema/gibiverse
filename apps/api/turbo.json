@@ -2,10 +2,32 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["DATABASE_URL", "PORT", "STORAGE_PROVIDER", "STORAGE_LOCAL_PATH"]
+      "env": [
+        "DATABASE_URL",
+        "PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
+      ]
     },
     "dev": {
-      "env": ["DATABASE_URL", "PORT", "STORAGE_PROVIDER", "STORAGE_LOCAL_PATH"],
+      "env": [
+        "DATABASE_URL",
+        "PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
+      ],
       "passThroughEnv": [
         "DATABASE_URL",
         "PORT",
@@ -15,7 +37,13 @@
         "PGPASSWORD",
         "PGDATABASE",
         "STORAGE_PROVIDER",
-        "STORAGE_LOCAL_PATH"
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ]
     },
     "typecheck": {
@@ -31,7 +59,13 @@
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "STORAGE_PROVIDER",
-        "STORAGE_LOCAL_PATH"
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -46,7 +80,13 @@
         "PGPASSWORD",
         "PGDATABASE",
         "STORAGE_PROVIDER",
-        "STORAGE_LOCAL_PATH"
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ]
     },
     "test": {
@@ -59,7 +99,13 @@
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
         "STORAGE_PROVIDER",
-        "STORAGE_LOCAL_PATH"
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -74,7 +120,13 @@
         "PGPASSWORD",
         "PGDATABASE",
         "STORAGE_PROVIDER",
-        "STORAGE_LOCAL_PATH"
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ]
     }
   }

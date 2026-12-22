@@ -3,7 +3,11 @@ import {
   expect,
   request as playwrightRequest,
 } from "@playwright/test"
-import { closeDbPool, deleteStudentsByEmails } from "./db.js"
+import {
+  closeDbPool,
+  deleteStudentsByEmails,
+  markStudentEmailVerified,
+} from "./db.js"
 import { webBaseUrl } from "./env.js"
 import { createStudentCredentials, type StudentCredentials } from "./student.js"
 
@@ -55,6 +59,8 @@ export const test = base.extend<E2eFixtures>({
           response.ok(),
           `Expected Student sign-up API to succeed (${response.status()})`
         ).toBe(true)
+
+        await markStudentEmailVerified(student.email)
       } finally {
         await apiContext.dispose()
       }

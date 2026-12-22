@@ -39,6 +39,7 @@ vi.mock("@/lib/auth-client", async () => {
     signIn: client.signIn,
     signUp: client.signUp,
     signOut: client.signOut,
+    sendVerificationEmail: client.sendVerificationEmail,
     useSession: () => ({ data: null, isPending: false }),
   }
 })
@@ -144,10 +145,42 @@ describe("SignInPage (MSW Better Auth)", () => {
       screen.getByRole("button", { name: /^sign in$/i })
     ).not.toBeDisabled()
   })
+
+  test("shows verification prompt with resend button on 403 EMAIL_NOT_VERIFIED", async () => {
+    const user = userEvent.setup()
+
+    server.use(
+      http.post("*/api/auth/sign-in/email", () =>
+        HttpResponse.json(
+          {
+            code: "EMAIL_NOT_VERIFIED",
+            message: "Email not verified",
+          },
+          { status: 403 }
+        )
+      )
+    )
+
+    render(<SignInPage />)
+
+    await user.type(
+      await screen.findByLabelText(/email address/i),
+      "unverified@aau.edu.et"
+    )
+    await user.type(screen.getByLabelText(/password/i), "password123")
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /verify your email address/i
+    )
+    expect(
+      screen.getByRole("button", { name: /resend verification email/i })
+    ).toBeDisabled()
+  })
 })
 
 describe("SignUpPage (MSW Student registration)", () => {
-  test("registers a Student and redirects to callbackUrl", async () => {
+  test("registers a Student and displays the Check your email confirmation with cooldown", async () => {
     const user = userEvent.setup()
     const captured: { body: Record<string, unknown> | null } = { body: null }
 
@@ -159,8 +192,9 @@ describe("SignUpPage (MSW Student registration)", () => {
             id: "s-new",
             name: captured.body.name,
             email: captured.body.email,
+            emailVerified: false,
           },
-          token: "tok-new",
+          token: null,
         })
       })
     )
@@ -180,11 +214,19 @@ describe("SignUpPage (MSW Student registration)", () => {
       screen.getByRole("button", { name: /register as student/i })
     )
 
-    await waitFor(() => {
-      expect(routerMock.push).toHaveBeenCalledWith("/courses")
-    })
+    expect(
+      await screen.findByRole("heading", { name: /check your email/i })
+    ).toBeInTheDocument()
+    expect(screen.getByText("chaltu@aau.edu.et")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: /resend verification email/i })
+    ).toBeDisabled()
+    expect(
+      screen.getByRole("button", { name: /back to sign in/i })
+    ).toHaveAttribute("href", "/sign-in?callbackUrl=%2Fcourses")
     expect(captured.body?.name).toBe("Chaltu Gemechu")
     expect(captured.body?.email).toBe("chaltu@aau.edu.et")
+    expect(captured.body?.callbackURL).toBe("/courses")
   })
 
   test("validates short password client-side and surfaces duplicate Student registration error", async () => {

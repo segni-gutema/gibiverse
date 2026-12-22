@@ -104,6 +104,14 @@ async function removeUploadedFiles(relativePaths: string[]): Promise<void> {
   )
 }
 
+export async function markStudentEmailVerified(email: string): Promise<void> {
+  const pool = getDbPool()
+  await pool.query(
+    'UPDATE "user" SET email_verified = true WHERE lower(email) = lower($1)',
+    [email]
+  )
+}
+
 export async function closeDbPool(): Promise<void> {
   if (sharedPool) {
     await sharedPool.end()

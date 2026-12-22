@@ -12,6 +12,16 @@ const DEFAULT_TRUSTED_ORIGINS = [
   "http://localhost:8787",
 ]
 
+const emailProviderSchema = z.enum([
+  "brevo",
+  "resend",
+  "smtp",
+  "console",
+  "sink",
+])
+
+export type EmailProviderName = z.infer<typeof emailProviderSchema>
+
 const rawEnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -31,6 +41,12 @@ const rawEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   STORAGE_PROVIDER: z.enum(["local", "s3"]).optional().default("local"),
   STORAGE_LOCAL_PATH: z.string().min(1).optional().default("./uploads"),
+  EMAIL_PROVIDER: emailProviderSchema.optional(),
+  EMAIL_FROM: z.string().min(1).optional(),
+  BREVO_API_KEY: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  SMTP_HOST: z.string().min(1).optional().default("localhost"),
+  SMTP_PORT: z.coerce.number().int().positive().optional().default(1025),
 })
 
 export type ApiEnv = {
@@ -57,6 +73,14 @@ export type ApiEnv = {
   storage: {
     provider: "local" | "s3"
     localPath: string
+  }
+  email: {
+    provider: EmailProviderName
+    from: string
+    brevoApiKey: string | undefined
+    resendApiKey: string | undefined
+    smtpHost: string
+    smtpPort: number
   }
 }
 
@@ -128,6 +152,12 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     GOOGLE_CLIENT_SECRET: emptyToUndefined(source.GOOGLE_CLIENT_SECRET),
     STORAGE_PROVIDER: emptyToUndefined(source.STORAGE_PROVIDER),
     STORAGE_LOCAL_PATH: emptyToUndefined(source.STORAGE_LOCAL_PATH),
+    EMAIL_PROVIDER: emptyToUndefined(source.EMAIL_PROVIDER),
+    EMAIL_FROM: emptyToUndefined(source.EMAIL_FROM),
+    BREVO_API_KEY: emptyToUndefined(source.BREVO_API_KEY),
+    RESEND_API_KEY: emptyToUndefined(source.RESEND_API_KEY),
+    SMTP_HOST: emptyToUndefined(source.SMTP_HOST),
+    SMTP_PORT: emptyToUndefined(source.SMTP_PORT),
   }
 
   const parsed = rawEnvSchema.parse(normalized)
@@ -190,6 +220,40 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
       ? trustedOrigins
       : DEFAULT_TRUSTED_ORIGINS
 
+  const emailProvider: EmailProviderName =
+    parsed.EMAIL_PROVIDER ?? (isProduction ? "brevo" : "console")
+
+  if (
+    isProduction &&
+    (emailProvider === "console" || emailProvider === "sink")
+  ) {
+    throw new Error(
+      `EMAIL_PROVIDER cannot be "${emailProvider}" when NODE_ENV=production`
+    )
+  }
+
+  if (isProduction && !parsed.EMAIL_FROM) {
+    throw new Error("EMAIL_FROM must be set when NODE_ENV=production")
+  }
+
+  if (isProduction && emailProvider === "brevo" && !parsed.BREVO_API_KEY) {
+    throw new Error(
+      "BREVO_API_KEY must be set when EMAIL_PROVIDER=brevo in production"
+    )
+  }
+
+  if (isProduction && emailProvider === "resend" && !parsed.RESEND_API_KEY) {
+    throw new Error(
+      "RESEND_API_KEY must be set when EMAIL_PROVIDER=resend in production"
+    )
+  }
+
+  if (isProduction && emailProvider === "smtp" && !normalized.SMTP_HOST) {
+    throw new Error(
+      "SMTP_HOST must be set when EMAIL_PROVIDER=smtp in production"
+    )
+  }
+
   const databaseUrl =
     parsed.DATABASE_URL ??
     (normalized.PGHOST ? undefined : DEFAULT_DATABASE_URL)
@@ -218,6 +282,14 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     storage: {
       provider: parsed.STORAGE_PROVIDER,
       localPath: parsed.STORAGE_LOCAL_PATH,
+    },
+    email: {
+      provider: emailProvider,
+      from: parsed.EMAIL_FROM ?? "Gibiverse <no-reply@gibiverse.local>",
+      brevoApiKey: parsed.BREVO_API_KEY,
+      resendApiKey: parsed.RESEND_API_KEY,
+      smtpHost: parsed.SMTP_HOST,
+      smtpPort: parsed.SMTP_PORT,
     },
   }
 }

@@ -1,6 +1,6 @@
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { auth as defaultAuth } from "./lib/auth.js"
+import { auth as defaultAuth, createAuth } from "./lib/auth.js"
 import { env } from "./lib/env.js"
 import type { Db } from "./lib/result.js"
 import {
@@ -9,7 +9,11 @@ import {
   type AuthProvider,
 } from "./middleware/auth.js"
 import defaultDb from "./db/index.js"
-import type { EmailProvider } from "./email/types.js"
+import {
+  defaultEmailProvider,
+  isSinkEmailProvider,
+  type EmailProvider,
+} from "./email/index.js"
 import { createAcademic } from "./modules/academic/index.js"
 import { createCourseMaterials } from "./modules/course-materials/index.js"
 import { createQa } from "./modules/qa/index.js"
@@ -26,13 +30,17 @@ export type AppDeps = {
   db?: Db
   auth?: AuthProvider
   storage?: StorageProvider
-  /** Reserved for auth email dispatch wired in #153. */
   email?: EmailProvider
 }
 
 export function createApp(deps: AppDeps = {}) {
   const resolvedDb = deps.db ?? defaultDb
-  const resolvedAuth = deps.auth ?? defaultAuth
+  const resolvedEmail = deps.email ?? defaultEmailProvider
+  const resolvedAuth =
+    deps.auth ??
+    (deps.db || deps.email
+      ? createAuth({ db: resolvedDb, email: resolvedEmail })
+      : defaultAuth)
   const resolvedStorage = deps.storage ?? createStorage()
 
   // Compose domain modules
@@ -113,6 +121,27 @@ export function createApp(deps: AppDeps = {}) {
           ? { id: user.id, email: user.email, name: user.name }
           : null,
       })
+    })
+
+    // Non-production email sink inspection endpoints for E2E & integration tests
+    app.get("/api/test-emails", (c) => {
+      if (!isSinkEmailProvider(resolvedEmail)) {
+        return c.json({ error: "Email sink is not enabled" }, 404)
+      }
+      const to = c.req.query("to")?.trim().toLowerCase()
+      const messages = resolvedEmail.getMessages()
+      const emails = to
+        ? messages.filter((m) => m.to.toLowerCase() === to)
+        : messages
+      return c.json({ emails })
+    })
+
+    app.delete("/api/test-emails", (c) => {
+      if (!isSinkEmailProvider(resolvedEmail)) {
+        return c.json({ error: "Email sink is not enabled" }, 404)
+      }
+      resolvedEmail.clear()
+      return c.body(null, 204)
     })
   }
 

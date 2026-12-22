@@ -3,10 +3,18 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { GraduationCap, Loader2, AlertCircle } from "lucide-react"
+import {
+  GraduationCap,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  MailWarning,
+} from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
-import { signIn, useSession } from "@/lib/auth-client"
+import { sendVerificationEmail, signIn, useSession } from "@/lib/auth-client"
 import { GoogleAuthButton } from "@/components/google-auth-button"
+
+const RESEND_COOLDOWN_SECONDS = 60
 
 function SignInForm() {
   const router = useRouter()
@@ -19,6 +27,10 @@ function SignInForm() {
   const [password, setPassword] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const [needsVerification, setNeedsVerification] = React.useState(false)
+  const [isResending, setIsResending] = React.useState(false)
+  const [resendMessage, setResendMessage] = React.useState<string | null>(null)
+  const [cooldown, setCooldown] = React.useState(0)
 
   // Redirect to home if already authenticated
   React.useEffect(() => {
@@ -27,9 +39,19 @@ function SignInForm() {
     }
   }, [session, isSessionPending, router])
 
+  React.useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
+
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setNeedsVerification(false)
+    setResendMessage(null)
 
     if (!email || !password) {
       setErrorMessage("Please enter both email and password.")
@@ -39,16 +61,24 @@ function SignInForm() {
     setIsLoading(true)
     try {
       const result = await signIn.email({
-        email,
+        email: email.trim(),
         password,
         callbackURL: callbackUrl,
       })
 
       if (result?.error) {
-        setErrorMessage(
-          result.error.message ||
-            "Failed to sign in. Please verify your credentials."
-        )
+        if (result.error.code === "EMAIL_NOT_VERIFIED") {
+          setNeedsVerification(true)
+          setErrorMessage(
+            "Please verify your email address before signing in. We sent a new verification link to your inbox."
+          )
+          setCooldown(RESEND_COOLDOWN_SECONDS)
+        } else {
+          setErrorMessage(
+            result.error.message ||
+              "Failed to sign in. Please verify your credentials."
+          )
+        }
       } else {
         router.push(callbackUrl)
         router.refresh()
@@ -59,6 +89,35 @@ function SignInForm() {
       setErrorMessage(message)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleResendVerification = async () => {
+    const targetEmail = email.trim()
+    if (!targetEmail || cooldown > 0 || isResending) return
+    setIsResending(true)
+    setResendMessage(null)
+    try {
+      const result = await sendVerificationEmail({
+        email: targetEmail,
+        callbackURL: callbackUrl,
+      })
+      if (result?.error) {
+        setErrorMessage(
+          result.error.message || "Failed to resend verification email."
+        )
+      } else {
+        setResendMessage(`Verification email resent to ${targetEmail}.`)
+        setCooldown(RESEND_COOLDOWN_SECONDS)
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to resend verification email."
+      setErrorMessage(message)
+    } finally {
+      setIsResending(false)
     }
   }
 
@@ -87,11 +146,44 @@ function SignInForm() {
       <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
         {errorMessage && (
           <div
-            className="mb-4 flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+            className="mb-4 space-y-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
             role="alert"
           >
-            <AlertCircle className="size-4 shrink-0" />
-            <span>{errorMessage}</span>
+            <div className="flex items-start gap-2">
+              {needsVerification ? (
+                <MailWarning className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              )}
+              <span>{errorMessage}</span>
+            </div>
+            {needsVerification && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full border-destructive/30 bg-background text-foreground hover:bg-muted"
+                disabled={cooldown > 0 || isResending}
+                onClick={handleResendVerification}
+              >
+                {isResending ? (
+                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                ) : null}
+                {cooldown > 0
+                  ? `Resend verification email (${cooldown}s)`
+                  : "Resend verification email"}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {resendMessage && (
+          <div
+            className="mb-4 flex items-center gap-2 rounded-lg bg-primary/10 p-3 text-sm text-primary"
+            role="status"
+          >
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>{resendMessage}</span>
           </div>
         )}
 

@@ -22,6 +22,10 @@ describe("parseEnv", () => {
     expect(config.google.clientSecret).toBe("ci-test-google-client-secret")
     expect(config.storage.provider).toBe("local")
     expect(config.storage.localPath).toBe("./uploads")
+    expect(config.email.provider).toBe("console")
+    expect(config.email.from).toBe("Gibiverse <no-reply@gibiverse.local>")
+    expect(config.email.smtpHost).toBe("localhost")
+    expect(config.email.smtpPort).toBe(1025)
   })
 
   it("parses custom values and comma-separated trusted origins", () => {
@@ -197,6 +201,9 @@ describe("parseEnv", () => {
         "https://app.example.com, https://api.example.com",
       GOOGLE_CLIENT_ID: "real-google-id",
       GOOGLE_CLIENT_SECRET: "real-google-secret",
+      EMAIL_PROVIDER: "brevo",
+      EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      BREVO_API_KEY: "xkeysib-real-key",
     })
 
     expect(config.isProduction).toBe(true)
@@ -206,5 +213,67 @@ describe("parseEnv", () => {
       "https://app.example.com",
       "https://api.example.com",
     ])
+    expect(config.email.provider).toBe("brevo")
+    expect(config.email.from).toBe("Gibiverse <no-reply@example.com>")
+    expect(config.email.brevoApiKey).toBe("xkeysib-real-key")
+  })
+
+  it("validates email provider config in production", () => {
+    const validProdBase = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+      BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
+      BETTER_AUTH_URL: "https://app.example.com",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
+      GOOGLE_CLIENT_ID: "real-google-id",
+      GOOGLE_CLIENT_SECRET: "real-google-secret",
+    }
+
+    // Defaults to brevo in production and fails when EMAIL_FROM is missing
+    expect(() => parseEnv(validProdBase)).toThrow(/EMAIL_FROM/)
+
+    // Rejects console and sink in production
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        EMAIL_PROVIDER: "console",
+        EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      })
+    ).toThrow(/EMAIL_PROVIDER/)
+
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        EMAIL_PROVIDER: "sink",
+        EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      })
+    ).toThrow(/EMAIL_PROVIDER/)
+
+    // Rejects missing BREVO_API_KEY when provider is brevo (explicit or default)
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      })
+    ).toThrow(/BREVO_API_KEY/)
+
+    // Rejects missing RESEND_API_KEY when provider is resend
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        EMAIL_PROVIDER: "resend",
+        EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      })
+    ).toThrow(/RESEND_API_KEY/)
+
+    // Accepts resend with RESEND_API_KEY
+    const resendConfig = parseEnv({
+      ...validProdBase,
+      EMAIL_PROVIDER: "resend",
+      EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      RESEND_API_KEY: "re_real_key",
+    })
+    expect(resendConfig.email.provider).toBe("resend")
+    expect(resendConfig.email.resendApiKey).toBe("re_real_key")
   })
 })

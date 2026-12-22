@@ -17,7 +17,13 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -25,14 +31,36 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ]
     },
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "env": ["STORAGE_LOCAL_PATH"],
-      "passThroughEnv": ["STORAGE_LOCAL_PATH"]
+      "env": [
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
+      ],
+      "passThroughEnv": [
+        "STORAGE_LOCAL_PATH",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
+      ]
     },
     "test:coverage": {
       "env": [
@@ -41,7 +69,13 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -49,7 +83,13 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "outputs": ["coverage/**"]
     },
@@ -61,7 +101,13 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -69,7 +115,13 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT"
       ]
     },
     "format": {

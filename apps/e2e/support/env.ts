@@ -31,4 +31,5 @@ export const testServerEnv: Record<string, string> = {
     process.env.GOOGLE_CLIENT_SECRET ?? "ci-test-google-client-secret",
   API_URL: apiBaseUrl,
   STORAGE_LOCAL_PATH: storageLocalPath,
+  EMAIL_PROVIDER: "sink",
 }

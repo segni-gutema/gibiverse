@@ -1,11 +1,24 @@
 import { createSign, generateKeyPairSync } from "node:crypto"
+import { eq } from "drizzle-orm"
 import { describe, expect, it, onTestFinished, vi } from "vitest"
-import { app } from "../../src/app.js"
+import { app, createApp } from "../../src/app.js"
+import db from "../../src/db/index.js"
+import { user as userTable } from "../../src/db/schema/auth.js"
+import { SinkEmailProvider } from "../../src/email/index.js"
 import {
   cleanupStudentByEmail,
   createAuthenticatedStudent,
   createTestScope,
 } from "./fixtures.js"
+
+function extractVerificationUrl(text: string): string {
+  const match = text.match(/https?:\/\/\S+verify-email\S*/)
+  expect(
+    match?.[0],
+    `Expected verification URL in email text: ${text}`
+  ).toBeTruthy()
+  return match![0]
+}
 
 function toBase64Url(input: Buffer | string): string {
   return Buffer.from(input)
@@ -51,30 +64,110 @@ function createSignedGoogleIdToken(params: {
 }
 
 describe("Auth API integration", () => {
-  it("POST /api/auth/sign-up/email registers student and returns session cookie", async () => {
+  it("POST /api/auth/sign-up/email creates unverified user, withholds session, and sends verification email", async () => {
     const scope = createTestScope("auth_signup")
     const email = scope.email("student")
     onTestFinished(() => cleanupStudentByEmail(email))
 
-    const res = await app.request("/api/auth/sign-up/email", {
+    const sink = new SinkEmailProvider()
+    const testApp = createApp({ email: sink })
+
+    const res = await testApp.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        origin: "http://localhost:3000",
       },
       body: JSON.stringify({
         name: "Alex Doe",
         email,
         password: "SecurePassword123!",
+        callbackURL: "/courses",
       }),
     })
 
     expect(res.status).toBe(200)
     const setCookie = res.headers.get("set-cookie")
-    expect(setCookie).toBeTruthy()
-    expect(setCookie).toMatch(/better-auth\.session_token/)
+    expect(setCookie).toBeFalsy()
+
+    const body = (await res.json()) as {
+      token?: string | null
+      user?: { id: string; email: string; emailVerified: boolean }
+    }
+    expect(body.token).toBeNull()
+    expect(body.user?.email).toBe(email)
+    expect(body.user?.emailVerified).toBe(false)
+
+    await vi.waitFor(() => {
+      expect(sink.getMessages()).toHaveLength(1)
+    })
+
+    // Inspect via /api/test-emails
+    const listRes = await testApp.request(
+      `/api/test-emails?to=${encodeURIComponent(email)}`
+    )
+    expect(listRes.status).toBe(200)
+    const listBody = (await listRes.json()) as {
+      emails: Array<{ to: string; subject: string; text: string }>
+    }
+    expect(listBody.emails).toHaveLength(1)
+    expect(listBody.emails[0]?.subject).toMatch(/verify/i)
+
+    // Unverified sign-in is rejected with 403 EMAIL_NOT_VERIFIED and resends
+    const blockedRes = await testApp.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        email,
+        password: "SecurePassword123!",
+      }),
+    })
+    expect(blockedRes.status).toBe(403)
+    const blockedBody = (await blockedRes.json()) as { code?: string }
+    expect(blockedBody.code).toBe("EMAIL_NOT_VERIFIED")
+
+    await vi.waitFor(() => {
+      expect(sink.getMessages()).toHaveLength(2)
+    })
+
+    // Clicking verification link verifies the email and auto-signs in
+    const verifyUrl = extractVerificationUrl(listBody.emails[0]!.text)
+    const parsedVerifyUrl = new URL(verifyUrl)
+    const verifyRes = await testApp.request(
+      `${parsedVerifyUrl.pathname}${parsedVerifyUrl.search}`,
+      {
+        method: "GET",
+        redirect: "manual",
+      }
+    )
+    expect(verifyRes.status).toBe(302)
+    expect(verifyRes.headers.get("location")).toContain("/courses")
+    const verifyCookie = verifyRes.headers.get("set-cookie")
+    expect(verifyCookie).toMatch(/better-auth\.session_token/)
+
+    const cookieHeader = verifyCookie!.split(";")[0]!
+    const sessionRes = await testApp.request("/api/auth/get-session", {
+      headers: { cookie: cookieHeader },
+    })
+    expect(sessionRes.status).toBe(200)
+    const sessionBody = (await sessionRes.json()) as {
+      user?: { email: string; emailVerified: boolean }
+    }
+    expect(sessionBody.user?.email).toBe(email)
+    expect(sessionBody.user?.emailVerified).toBe(true)
+
+    // DELETE /api/test-emails clears the sink
+    const clearRes = await testApp.request("/api/test-emails", {
+      method: "DELETE",
+    })
+    expect(clearRes.status).toBe(204)
+    expect(sink.getMessages()).toHaveLength(0)
   })
 
-  it("POST /api/auth/sign-up/email rejects duplicate email registration", async () => {
+  it("POST /api/auth/sign-up/email returns generic anti-enumeration response for duplicate email", async () => {
     const scope = createTestScope("auth_dup")
     const student = await createAuthenticatedStudent({ scope, label: "dup" })
 
@@ -90,14 +183,23 @@ describe("Auth API integration", () => {
       }),
     })
 
-    expect(dupRes.status).toBeGreaterThanOrEqual(400)
-    expect(dupRes.status).toBeLessThan(500)
+    expect(dupRes.status).toBe(200)
+    expect(dupRes.headers.get("set-cookie")).toBeFalsy()
     const body = (await dupRes.json()) as {
-      code?: string
-      message?: string
-      error?: string
+      token?: string | null
+      user?: { id?: string; email?: string; emailVerified?: boolean }
     }
-    expect(body.code ?? body.message ?? body.error).toBeTruthy()
+    expect(body.token).toBeNull()
+    expect(body.user?.email).toBe(student.email.toLowerCase())
+    expect(body.user?.emailVerified).toBe(false)
+
+    // Existing account must remain untouched and verified
+    const [existing] = await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.id, student.userId))
+    expect(existing?.name).toBe(student.name)
+    expect(existing?.emailVerified).toBe(true)
   })
 
   it("Student authentication lifecycle: sign-in, session query, and sign-out", async () => {
@@ -113,6 +215,12 @@ describe("Auth API integration", () => {
       body: JSON.stringify({ name: "Lifecycle Student", email, password }),
     })
     expect(signUpRes.status).toBe(200)
+
+    // Verify email before signing in
+    await db
+      .update(userTable)
+      .set({ emailVerified: true })
+      .where(eq(userTable.email, email))
 
     // 2. Sign in with credentials
     const signInRes = await app.request("/api/auth/sign-in/email", {
@@ -429,9 +537,12 @@ describe("Auth API integration", () => {
       body: JSON.stringify({ name: "Port 3001 Student", email, password }),
     })
     expect(signUpRes.status).toBe(200)
-    const sessionCookie = signUpRes.headers.get("set-cookie")
-    expect(sessionCookie).toBeTruthy()
-    const cookieHeader = sessionCookie!.split(";")[0]!
+
+    // Mark verified before sign-in
+    await db
+      .update(userTable)
+      .set({ emailVerified: true })
+      .where(eq(userTable.email, email))
 
     // 2. Sign in with origin: http://localhost:3001
     const signInRes = await app.request("/api/auth/sign-in/email", {
@@ -443,6 +554,9 @@ describe("Auth API integration", () => {
       body: JSON.stringify({ email, password }),
     })
     expect(signInRes.status).toBe(200)
+    const sessionCookie = signInRes.headers.get("set-cookie")
+    expect(sessionCookie).toBeTruthy()
+    const cookieHeader = sessionCookie!.split(";")[0]!
 
     // 3. Sign out with origin: http://localhost:3001
     const signOutRes = await app.request("/api/auth/sign-out", {

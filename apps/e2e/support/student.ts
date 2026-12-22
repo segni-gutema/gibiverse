@@ -18,6 +18,35 @@ export function createStudentCredentials(
   }
 }
 
+export async function fetchVerificationUrl(
+  page: Page,
+  email: string
+): Promise<string> {
+  let verificationUrl: string | null = null
+
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(
+          `/api/test-emails?to=${encodeURIComponent(email)}`
+        )
+        if (!res.ok()) return null
+        const body = (await res.json()) as {
+          emails?: Array<{ text?: string }>
+        }
+        const messages = body.emails ?? []
+        const latest = messages[messages.length - 1]
+        const match = latest?.text?.match(/https?:\/\/\S+verify-email\S*/)
+        verificationUrl = match?.[0] ?? null
+        return verificationUrl
+      },
+      { timeout: 10_000 }
+    )
+    .toBeTruthy()
+
+  return verificationUrl!
+}
+
 export async function signUpStudentViaUi(
   page: Page,
   student: StudentCredentials
@@ -27,6 +56,12 @@ export async function signUpStudentViaUi(
   await page.getByLabel("Email address").fill(student.email)
   await page.getByLabel("Password").fill(student.password)
   await page.getByRole("button", { name: "Register as Student" }).click()
+  await expect(
+    page.getByRole("heading", { name: "Check your email" })
+  ).toBeVisible()
+
+  const verifyUrl = await fetchVerificationUrl(page, student.email)
+  await page.goto(verifyUrl)
   await page.waitForURL((url) => url.pathname === "/")
 }
 

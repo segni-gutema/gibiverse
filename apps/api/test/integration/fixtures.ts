@@ -215,22 +215,31 @@ export async function createAuthenticatedStudent(options: {
     body: JSON.stringify({ name, email, password }),
   })
   expect(signUpRes.status).toBe(200)
-  const setCookie = signUpRes.headers.get("set-cookie")
-  expect(setCookie).toBeTruthy()
-  const cookie = setCookie!.split(";")[0]!
-
-  const sessionRes = await app.request("/api/auth/get-session", {
-    headers: { cookie },
-  })
-  const sessionBody = (await sessionRes.json()) as {
+  const signUpBody = (await signUpRes.json()) as {
     user?: { id: string }
   }
-  const userId = sessionBody.user?.id
+  const userId = signUpBody.user?.id
   expect(userId).toBeTruthy()
 
   onTestFinished(async () => {
     await db.delete(studentTable).where(eq(studentTable.id, userId!))
   })
+
+  // Mark seeded test Student as email-verified so they can sign in
+  await db
+    .update(studentTable)
+    .set({ emailVerified: true })
+    .where(eq(studentTable.id, userId!))
+
+  const signInRes = await app.request("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  })
+  expect(signInRes.status).toBe(200)
+  const setCookie = signInRes.headers.get("set-cookie")
+  expect(setCookie).toBeTruthy()
+  const cookie = setCookie!.split(";")[0]!
 
   return {
     userId: userId!,
