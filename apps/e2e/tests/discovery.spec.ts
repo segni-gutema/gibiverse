@@ -75,11 +75,30 @@ test.describe("Course discovery and platform search", () => {
     // Switch to Courses tab and apply Department filter
     await page.getByTestId("tab-courses").click()
     await expect(page).toHaveURL(/type=courses/)
+    await expect(page).toHaveURL(/page=1/)
     await expect(page.getByTestId("search-course-card-CS201")).toBeVisible()
 
     await page.getByTestId("search-department-select").click()
     await page.getByRole("option", { name: "Computer Science" }).click()
     await expect(page).toHaveURL(/departmentId=dept_cs/)
     await expect(page.getByTestId("search-course-card-CS201")).toBeVisible()
+
+    // Switching tabs resets tab-specific filters back to ?q=...&type=<tab>&page=1
+    await page.getByTestId("tab-questions").click()
+    await expect(page).toHaveURL(/\/search\?q=CS201&type=questions&page=1$/)
+  })
+
+  test("Home Overview displays Recent Questions without vote or social copy", async ({
+    page,
+  }) => {
+    await page.goto("/")
+
+    await expect(
+      page.getByRole("heading", { name: "Recent Questions" })
+    ).toBeVisible()
+    await expect(
+      page.getByRole("heading", { name: "Recent Course Materials" })
+    ).toBeVisible()
+    await expect(page.getByText(/most voted|upvote|downvote/i)).toHaveCount(0)
   })
 })

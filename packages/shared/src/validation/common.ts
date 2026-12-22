@@ -9,3 +9,17 @@ export const optionalQueryString = z
   .trim()
   .optional()
   .transform((val) => (val && val.length > 0 ? val : undefined))
+
+/**
+ * Shared helper for optional boolean query parameters (e.g. `?unanswered=true`).
+ */
+export const optionalBooleanQueryParam = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .optional()
+  .transform((val) => {
+    if (val === "true" || val === "1") return true
+    if (val === "false" || val === "0") return false
+    return undefined
+  })

@@ -11,6 +11,9 @@ import {
   GraduationCap,
   ArrowUpDown,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
   X,
 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
@@ -43,29 +46,39 @@ import {
 import {
   courseMaterialTypeOptions,
   courseMaterialTypePillLabels,
+  SEARCH_QUERY_MAX_LENGTH,
   type CourseMaterialType,
-  type QuestionSort,
+  type OffsetPagination,
+  type SearchSort,
 } from "@gibiverse/shared/types"
 import {
+  ALL_TAB_PREVIEW_LIMIT,
+  buildPageWindow,
   buildSearchPageUrl,
   emptySearchResponse,
+  formatSearchCount,
   getSearchEmptyState,
-  ALL_TAB_PREVIEW_LIMIT,
-  type SearchResponse,
-  type SearchResultQuestion,
-  type SearchResultCourseMaterial,
-  type SearchResultCourse,
-  type SearchType,
+  type SearchCounts,
   type SearchFilterParams,
+  type SearchResponse,
+  type SearchResultCourse,
+  type SearchResultCourseMaterial,
+  type SearchResultQuestion,
+  type SearchType,
 } from "./presentation"
 
 const ALL_OPTION = "all"
 const ALL_MATERIAL_TYPE = "__all_types__"
 
-const QUESTION_SORT_OPTIONS: { value: QuestionSort; label: string }[] = [
+type QuestionSearchSort = "relevance" | "newest" | "oldest"
+
+const QUESTION_SORT_OPTIONS: { value: QuestionSearchSort; label: string }[] = [
+  { value: "relevance", label: "Relevance" },
   { value: "newest", label: "Newest" },
-  { value: "unanswered", label: "Unanswered" },
+  { value: "oldest", label: "Oldest" },
 ]
+
+type CourseSearchSort = "relevance" | CourseSortOption
 
 interface SearchClientProps {
   initialQuery: string
@@ -90,6 +103,9 @@ export function SearchClient({
   const [queryInput, setQueryInput] = React.useState(initialQuery)
   const [activeTab, setActiveTab] = React.useState<SearchType>(initialType)
   const [results, setResults] = React.useState<SearchResponse>(initialData)
+  const [knownCounts, setKnownCounts] = React.useState<SearchCounts | null>(
+    initialData.counts
+  )
   const [isLoading, setIsLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
@@ -113,25 +129,42 @@ export function SearchClient({
         : null,
   })
 
+  const initialQuestionSort: QuestionSearchSort =
+    initialType === "questions" &&
+    (initialFilters?.sort === "newest" ||
+      initialFilters?.sort === "oldest" ||
+      initialFilters?.sort === "relevance")
+      ? initialFilters.sort
+      : "relevance"
+
   const [questionFilters, setQuestionFilters] = React.useState<{
-    sort: QuestionSort
+    sort: QuestionSearchSort
+    unanswered: boolean
     universityId: string | null
     courseId: string | null
   }>({
-    sort:
-      initialType === "questions"
-        ? (initialFilters?.sort as QuestionSort) || "newest"
-        : "newest",
+    sort: initialQuestionSort,
+    unanswered:
+      initialType === "questions" ? Boolean(initialFilters?.unanswered) : false,
     universityId:
       initialType === "questions" ? initialFilters?.universityId || null : null,
     courseId:
       initialType === "questions" ? initialFilters?.courseId || null : null,
   })
 
+  const initialCourseSort: CourseSearchSort =
+    initialType === "courses" &&
+    (initialFilters?.sort === "code-asc" ||
+      initialFilters?.sort === "materials-desc" ||
+      initialFilters?.sort === "qa-desc" ||
+      initialFilters?.sort === "relevance")
+      ? initialFilters.sort
+      : "relevance"
+
   const [courseFilters, setCourseFilters] = React.useState<{
     universityId: string
     departmentId: string
-    sort: CourseSortOption
+    sort: CourseSearchSort
   }>({
     universityId:
       initialType === "courses" && initialFilters?.universityId
@@ -141,10 +174,7 @@ export function SearchClient({
       initialType === "courses" && initialFilters?.departmentId
         ? initialFilters.departmentId
         : ALL_OPTION,
-    sort:
-      initialType === "courses"
-        ? (initialFilters?.sort as CourseSortOption) || "code-asc"
-        : "code-asc",
+    sort: initialCourseSort,
   })
 
   // Sync state if initial props change
@@ -162,6 +192,9 @@ export function SearchClient({
     setQueryInput(initialQuery)
     setActiveTab(initialType)
     setResults(initialData)
+    if (initialData.counts !== null) {
+      setKnownCounts(initialData.counts)
+    }
   }
 
   const resetAllFilterStates = () => {
@@ -171,14 +204,15 @@ export function SearchClient({
       courseId: null,
     })
     setQuestionFilters({
-      sort: "newest",
+      sort: "relevance",
+      unanswered: false,
       universityId: null,
       courseId: null,
     })
     setCourseFilters({
       universityId: ALL_OPTION,
       departmentId: ALL_OPTION,
-      sort: "code-asc",
+      sort: "relevance",
     })
   }
 
@@ -191,7 +225,9 @@ export function SearchClient({
     setError(null)
     try {
       if (!query.trim()) {
-        setResults(emptySearchResponse(type))
+        const empty = emptySearchResponse(type)
+        setResults(empty)
+        setKnownCounts(empty.counts)
         return
       }
 
@@ -203,12 +239,18 @@ export function SearchClient({
           departmentId: filters.departmentId || undefined,
           courseId: filters.courseId || undefined,
           courseMaterialType: filters.courseMaterialType || undefined,
+          unanswered: filters.unanswered ? "true" : undefined,
           sort: filters.sort || undefined,
+          page:
+            type !== "all" && filters.page ? String(filters.page) : undefined,
         },
       })
       if (!res.ok) throw new Error("Search failed")
       const data = (await res.json()) as SearchResponse
       setResults(data)
+      if (data.counts !== null) {
+        setKnownCounts(data.counts)
+      }
     } catch {
       setError("Failed to fetch search results. Please try again.")
     } finally {
@@ -232,14 +274,58 @@ export function SearchClient({
     e.preventDefault()
     const trimmed = queryInput.trim()
     resetAllFilterStates()
-    await applyTabSearch(activeTab, {}, trimmed)
+    await applyTabSearch(
+      activeTab,
+      activeTab === "all" ? {} : { page: 1 },
+      trimmed
+    )
   }
 
-  // Q1:C - Tab switch clears all filters back to ?q=...&type=...
+  // Tab switch clears all tab-specific filters back to ?q=...&type=<tab>&page=1
   const handleTabChange = async (newTab: SearchType) => {
     setActiveTab(newTab)
     resetAllFilterStates()
-    await applyTabSearch(newTab, {})
+    await applyTabSearch(newTab, { page: 1 })
+  }
+
+  const getCurrentActiveFilters = (): SearchFilterParams => {
+    if (activeTab === "course-materials") {
+      return {
+        courseMaterialType: materialFilters.courseMaterialType,
+        universityId: materialFilters.universityId,
+        courseId: materialFilters.courseId,
+      }
+    }
+    if (activeTab === "questions") {
+      return {
+        sort:
+          questionFilters.sort !== "relevance" ? questionFilters.sort : null,
+        unanswered: questionFilters.unanswered ? true : null,
+        universityId: questionFilters.universityId,
+        courseId: questionFilters.courseId,
+      }
+    }
+    if (activeTab === "courses") {
+      return {
+        universityId:
+          courseFilters.universityId !== ALL_OPTION
+            ? courseFilters.universityId
+            : null,
+        departmentId:
+          courseFilters.departmentId !== ALL_OPTION
+            ? courseFilters.departmentId
+            : null,
+        sort: courseFilters.sort !== "relevance" ? courseFilters.sort : null,
+      }
+    }
+    return {}
+  }
+
+  const handlePageChange = async (nextPage: number) => {
+    await applyTabSearch(activeTab, {
+      ...getCurrentActiveFilters(),
+      page: nextPage,
+    })
   }
 
   // --- Course Materials Filter Handlers ---
@@ -252,6 +338,7 @@ export function SearchClient({
       courseMaterialType: updated.courseMaterialType,
       universityId: updated.universityId,
       courseId: updated.courseId,
+      page: 1,
     })
   }
 
@@ -262,7 +349,7 @@ export function SearchClient({
       courseId: null,
     }
     setMaterialFilters(reset)
-    await applyTabSearch("course-materials", {})
+    await applyTabSearch("course-materials", { page: 1 })
   }
 
   const hasActiveMaterialFilters = Boolean(
@@ -278,24 +365,28 @@ export function SearchClient({
     const updated = { ...questionFilters, ...next }
     setQuestionFilters(updated)
     await applyTabSearch("questions", {
-      sort: updated.sort !== "newest" ? updated.sort : null,
+      sort: updated.sort !== "relevance" ? updated.sort : null,
+      unanswered: updated.unanswered ? true : null,
       universityId: updated.universityId,
       courseId: updated.courseId,
+      page: 1,
     })
   }
 
   const handleResetQuestionFilters = async () => {
     const reset = {
-      sort: "newest" as QuestionSort,
+      sort: "relevance" as QuestionSearchSort,
+      unanswered: false,
       universityId: null,
       courseId: null,
     }
     setQuestionFilters(reset)
-    await applyTabSearch("questions", {})
+    await applyTabSearch("questions", { page: 1 })
   }
 
   const hasActiveQuestionFilters = Boolean(
-    questionFilters.sort !== "newest" ||
+    questionFilters.sort !== "relevance" ||
+    questionFilters.unanswered ||
     questionFilters.universityId ||
     questionFilters.courseId
   )
@@ -324,7 +415,8 @@ export function SearchClient({
         updated.universityId !== ALL_OPTION ? updated.universityId : null,
       departmentId:
         updated.departmentId !== ALL_OPTION ? updated.departmentId : null,
-      sort: updated.sort !== "code-asc" ? updated.sort : null,
+      sort: updated.sort !== "relevance" ? (updated.sort as SearchSort) : null,
+      page: 1,
     })
   }
 
@@ -332,15 +424,15 @@ export function SearchClient({
     setCourseFilters({
       universityId: ALL_OPTION,
       departmentId: ALL_OPTION,
-      sort: "code-asc",
+      sort: "relevance",
     })
-    await applyTabSearch("courses", {})
+    await applyTabSearch("courses", { page: 1 })
   }
 
   const hasActiveCourseFilters = Boolean(
     courseFilters.universityId !== ALL_OPTION ||
     courseFilters.departmentId !== ALL_OPTION ||
-    courseFilters.sort !== "code-asc"
+    courseFilters.sort !== "relevance"
   )
 
   const selectedCourseUniName =
@@ -367,8 +459,20 @@ export function SearchClient({
           : false
   )
 
+  const displayedCounts = results.counts ?? knownCounts
+
   const hasNoResults =
-    results.query.trim().length > 0 && results.counts.all === 0
+    results.query.trim().length > 0 &&
+    (displayedCounts
+      ? displayedCounts.all === 0
+      : results.courseMaterials.length === 0 &&
+        results.questions.length === 0 &&
+        results.courses.length === 0)
+
+  const showFuzzyNotice =
+    results.matchMode === "fuzzy" &&
+    results.query.trim().length > 0 &&
+    !hasNoResults
 
   return (
     <div className="flex flex-col gap-8">
@@ -385,6 +489,7 @@ export function SearchClient({
           <Input
             type="search"
             name="q"
+            maxLength={SEARCH_QUERY_MAX_LENGTH}
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
             placeholder="Search course materials, questions, course codes..."
@@ -402,7 +507,7 @@ export function SearchClient({
         </Button>
       </form>
 
-      {/* Tabs - Badges always show total unfiltered query matches */}
+      {/* Tabs - Badges always show total unfiltered query matches (capped at 100+) */}
       <div className="border-b border-border">
         <nav
           className="-mb-px flex flex-wrap gap-6"
@@ -412,28 +517,28 @@ export function SearchClient({
             active={activeTab === "all"}
             onClick={() => handleTabChange("all")}
             label="All"
-            count={results.counts.all}
+            count={displayedCounts?.all ?? null}
             testId="tab-all"
           />
           <TabButton
             active={activeTab === "course-materials"}
             onClick={() => handleTabChange("course-materials")}
             label="Course Materials"
-            count={results.counts.courseMaterials}
+            count={displayedCounts?.courseMaterials ?? null}
             testId="tab-course-materials"
           />
           <TabButton
             active={activeTab === "questions"}
             onClick={() => handleTabChange("questions")}
             label="Questions"
-            count={results.counts.questions}
+            count={displayedCounts?.questions ?? null}
             testId="tab-questions"
           />
           <TabButton
             active={activeTab === "courses"}
             onClick={() => handleTabChange("courses")}
             label="Courses"
-            count={results.counts.courses ?? 0}
+            count={displayedCounts?.courses ?? null}
             testId="tab-courses"
           />
         </nav>
@@ -504,7 +609,9 @@ export function SearchClient({
               <strong className="font-semibold text-foreground">
                 {results.courseMaterials.length}
               </strong>{" "}
-              of {results.counts.courseMaterials} course materials
+              {displayedCounts
+                ? `of ${formatSearchCount(displayedCounts.courseMaterials)} course materials`
+                : "course materials"}
             </div>
           )}
         </section>
@@ -520,7 +627,7 @@ export function SearchClient({
               spacing={2}
               value={[questionFilters.sort]}
               onValueChange={(next) => {
-                const selected = next[0] as QuestionSort | undefined
+                const selected = next[0] as QuestionSearchSort | undefined
                 const match = QUESTION_SORT_OPTIONS.find(
                   (option) => option.value === selected
                 )
@@ -542,6 +649,28 @@ export function SearchClient({
               ))}
             </ToggleGroup>
 
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={2}
+              value={questionFilters.unanswered ? ["unanswered"] : []}
+              onValueChange={(next) => {
+                updateQuestionFilters({
+                  unanswered: next.includes("unanswered"),
+                })
+              }}
+              aria-label="Filter unanswered questions"
+            >
+              <ToggleGroupItem
+                value="unanswered"
+                aria-label="Unanswered"
+                data-testid="search-unanswered-toggle"
+                className={ACTIVE_TOGGLE_CLASSES}
+              >
+                Unanswered
+              </ToggleGroupItem>
+            </ToggleGroup>
+
             <CourseFilterDropdown
               universities={universities}
               courses={courses}
@@ -559,7 +688,9 @@ export function SearchClient({
               <strong className="font-semibold text-foreground">
                 {results.questions.length}
               </strong>{" "}
-              of {results.counts.questions} questions
+              {displayedCounts
+                ? `of ${formatSearchCount(displayedCounts.questions)} questions`
+                : "questions"}
             </div>
           )}
         </section>
@@ -678,7 +809,7 @@ export function SearchClient({
                 value={courseFilters.sort}
                 onValueChange={(val) =>
                   updateCourseFilters({
-                    sort: (val as CourseSortOption) ?? "code-asc",
+                    sort: (val as CourseSearchSort) ?? "relevance",
                   })
                 }
               >
@@ -694,6 +825,7 @@ export function SearchClient({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
+                    <SelectItem value="relevance">Relevance</SelectItem>
                     <SelectItem value="code-asc">Code (A–Z)</SelectItem>
                     <SelectItem value="materials-desc">
                       Most Materials
@@ -713,7 +845,9 @@ export function SearchClient({
                 <strong className="font-semibold text-foreground">
                   {results.courses?.length ?? 0}
                 </strong>{" "}
-                of {results.counts.courses ?? 0} courses
+                {displayedCounts
+                  ? `of ${formatSearchCount(displayedCounts.courses)} courses`
+                  : "courses"}
               </span>
 
               {selectedCourseUniName ? (
@@ -794,6 +928,22 @@ export function SearchClient({
         </div>
       )}
 
+      {/* Fuzzy Match Notice */}
+      {showFuzzyNotice && !isLoading && (
+        <div
+          role="status"
+          data-testid="search-fuzzy-notice"
+          className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-sm text-foreground"
+        >
+          <Sparkles className="size-4 shrink-0 text-primary" />
+          <span>
+            No exact matches found for{" "}
+            <strong className="font-semibold">{results.query}</strong>. Showing
+            similar results.
+          </span>
+        </div>
+      )}
+
       {/* Results Content */}
       {!isLoading && (
         <>
@@ -829,7 +979,9 @@ export function SearchClient({
                           Course Materials
                         </h2>
                         <Badge variant="secondary">
-                          {results.counts.courseMaterials}
+                          {displayedCounts
+                            ? formatSearchCount(displayedCounts.courseMaterials)
+                            : results.courseMaterials.length}
                         </Badge>
                       </div>
                       <CourseMaterialGrid
@@ -838,7 +990,7 @@ export function SearchClient({
                           ALL_TAB_PREVIEW_LIMIT
                         )}
                       />
-                      {results.counts.courseMaterials >
+                      {(displayedCounts?.courseMaterials ?? 0) >
                         ALL_TAB_PREVIEW_LIMIT && (
                         <div className="mt-4 flex justify-center">
                           <Button
@@ -866,7 +1018,9 @@ export function SearchClient({
                           Questions
                         </h2>
                         <Badge variant="secondary">
-                          {results.counts.questions}
+                          {displayedCounts
+                            ? formatSearchCount(displayedCounts.questions)
+                            : results.questions.length}
                         </Badge>
                       </div>
                       <QuestionGrid
@@ -875,7 +1029,8 @@ export function SearchClient({
                           ALL_TAB_PREVIEW_LIMIT
                         )}
                       />
-                      {results.counts.questions > ALL_TAB_PREVIEW_LIMIT && (
+                      {(displayedCounts?.questions ?? 0) >
+                        ALL_TAB_PREVIEW_LIMIT && (
                         <div className="mt-4 flex justify-center">
                           <Button
                             type="button"
@@ -902,7 +1057,9 @@ export function SearchClient({
                           Courses
                         </h2>
                         <Badge variant="secondary">
-                          {results.counts.courses}
+                          {displayedCounts
+                            ? formatSearchCount(displayedCounts.courses)
+                            : results.courses.length}
                         </Badge>
                       </div>
                       <CourseGrid
@@ -911,7 +1068,8 @@ export function SearchClient({
                           ALL_TAB_PREVIEW_LIMIT
                         )}
                       />
-                      {results.counts.courses > ALL_TAB_PREVIEW_LIMIT && (
+                      {(displayedCounts?.courses ?? 0) >
+                        ALL_TAB_PREVIEW_LIMIT && (
                         <div className="mt-4 flex justify-center">
                           <Button
                             type="button"
@@ -958,9 +1116,17 @@ export function SearchClient({
                       )}
                     </div>
                   ) : (
-                    <CourseMaterialGrid
-                      courseMaterials={results.courseMaterials}
-                    />
+                    <>
+                      <CourseMaterialGrid
+                        courseMaterials={results.courseMaterials}
+                      />
+                      {results.pagination && (
+                        <SearchPagination
+                          pagination={results.pagination}
+                          onPageChange={handlePageChange}
+                        />
+                      )}
+                    </>
                   )}
                 </section>
               )}
@@ -994,7 +1160,15 @@ export function SearchClient({
                       )}
                     </div>
                   ) : (
-                    <QuestionGrid questions={results.questions} />
+                    <>
+                      <QuestionGrid questions={results.questions} />
+                      {results.pagination && (
+                        <SearchPagination
+                          pagination={results.pagination}
+                          onPageChange={handlePageChange}
+                        />
+                      )}
+                    </>
                   )}
                 </section>
               )}
@@ -1029,7 +1203,15 @@ export function SearchClient({
                       )}
                     </div>
                   ) : (
-                    <CourseGrid courses={results.courses} />
+                    <>
+                      <CourseGrid courses={results.courses} />
+                      {results.pagination && (
+                        <SearchPagination
+                          pagination={results.pagination}
+                          onPageChange={handlePageChange}
+                        />
+                      )}
+                    </>
                   )}
                 </section>
               )}
@@ -1051,7 +1233,7 @@ function TabButton({
   active: boolean
   onClick: () => void
   label: string
-  count: number
+  count: number | null
   testId: string
 }) {
   return (
@@ -1066,13 +1248,73 @@ function TabButton({
       data-testid={testId}
     >
       <span>{label}</span>
-      <Badge
-        variant={active ? "default" : "secondary"}
-        className="rounded-full px-2 py-0.5 text-xs font-semibold"
-      >
-        {count}
-      </Badge>
+      {count !== null && (
+        <Badge
+          variant={active ? "default" : "secondary"}
+          className="rounded-full px-2 py-0.5 text-xs font-semibold"
+        >
+          {formatSearchCount(count)}
+        </Badge>
+      )}
     </button>
+  )
+}
+
+function SearchPagination({
+  pagination,
+  onPageChange,
+}: {
+  pagination: OffsetPagination
+  onPageChange: (page: number) => void
+}) {
+  if (pagination.totalPages <= 1) return null
+
+  const pages = buildPageWindow(pagination.page, pagination.totalPages)
+
+  return (
+    <nav
+      aria-label="Search results pagination"
+      data-testid="search-pagination"
+      className="mt-8 flex flex-wrap items-center justify-center gap-2"
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={pagination.page <= 1}
+        onClick={() => onPageChange(pagination.page - 1)}
+        data-testid="search-pagination-prev"
+      >
+        <ChevronLeft className="mr-1 size-4" />
+        Prev
+      </Button>
+
+      {pages.map((p) => (
+        <Button
+          key={p}
+          type="button"
+          variant={p === pagination.page ? "default" : "outline"}
+          size="sm"
+          aria-current={p === pagination.page ? "page" : undefined}
+          onClick={() => onPageChange(p)}
+          data-testid={`search-pagination-page-${p}`}
+        >
+          {p}
+        </Button>
+      ))}
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!pagination.hasMore}
+        onClick={() => onPageChange(pagination.page + 1)}
+        data-testid="search-pagination-next"
+      >
+        Next
+        <ChevronRight className="ml-1 size-4" />
+      </Button>
+    </nav>
   )
 }
 

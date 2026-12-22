@@ -28,7 +28,10 @@ export function createSearchRoutes({ search }: SearchDeps) {
         departmentId,
         courseId,
         courseMaterialType,
+        unanswered,
         sort,
+        page,
+        pageSize,
       } = c.req.valid("query")
 
       const result = await search.searchAll({
@@ -38,7 +41,10 @@ export function createSearchRoutes({ search }: SearchDeps) {
         departmentId,
         courseId,
         courseMaterialType,
+        unanswered,
         sort,
+        page,
+        pageSize,
       })
 
       if (!result.ok) {

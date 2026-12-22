@@ -8,16 +8,19 @@ import {
 import {
   courseMaterialTypeSchema,
   searchSortSchema,
+  type Course,
+  type Department,
+  type University,
 } from "@gibiverse/shared/types"
 import {
-  type SearchType,
-  type SearchResponse,
-  type SearchFilterParams,
   buildSearchPageUrl,
   emptySearchResponse,
+  parseSearchPage,
+  type SearchFilterParams,
+  type SearchResponse,
+  type SearchType,
 } from "./presentation"
 import { SearchClient } from "./search-client"
-import type { Department, University, Course } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
@@ -29,7 +32,9 @@ type SearchPageProps = {
     departmentId?: string
     courseId?: string
     courseMaterialType?: string
+    unanswered?: string
     sort?: string
+    page?: string
   }>
 }
 
@@ -48,6 +53,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     params.courseMaterialType?.trim()
   )
   const parsedSort = searchSortSchema.safeParse(params.sort?.trim())
+  const page = type === "all" ? 1 : parseSearchPage(params.page)
+  const unanswered =
+    type === "questions" && params.unanswered?.trim().toLowerCase() === "true"
 
   const initialFilters: SearchFilterParams = {
     universityId: type !== "all" ? params.universityId?.trim() || null : null,
@@ -61,10 +69,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       type === "course-materials" && parsedMaterialType.success
         ? parsedMaterialType.data
         : null,
-    sort:
-      (type === "questions" || type === "courses") && parsedSort.success
-        ? parsedSort.data
-        : null,
+    unanswered: type === "questions" ? unanswered : null,
+    sort: type !== "all" && parsedSort.success ? parsedSort.data : null,
+    page: type === "all" ? null : page,
   }
 
   let data: SearchResponse = emptySearchResponse(type)
@@ -91,7 +98,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 courseMaterialType: parsedMaterialType.success
                   ? parsedMaterialType.data
                   : undefined,
+                unanswered: unanswered ? "true" : undefined,
                 sort: parsedSort.success ? parsedSort.data : undefined,
+                page: type === "all" ? undefined : String(page),
               },
             })
             .catch(() => null)

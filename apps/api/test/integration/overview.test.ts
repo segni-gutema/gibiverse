@@ -195,4 +195,57 @@ describe("Overview API integration", () => {
     expect(foundQ1?.studentName).toBe("Alex Learner")
     expect(foundQ1?.answerCount).toBe(0)
   })
+
+  it("GET /api/overview orders recentQuestions by createdAt DESC, id DESC", async () => {
+    const scope = createTestScope("ov_order")
+    const uni = await seedUniversity({ scope })
+    const dept = await seedDepartment({ scope, universityId: uni.id })
+    const crs = await seedCourse({
+      scope,
+      universityId: uni.id,
+      departmentId: dept.id,
+      codeTag: "OO",
+    })
+    const student = await seedStudent({ scope })
+
+    // Far future timestamps so these appear at the top of recentQuestions
+    const tiedTime = new Date("2099-01-01T00:00:00.000Z")
+    const newerTime = new Date("2099-01-02T00:00:00.000Z")
+
+    const qA = await seedQuestion({
+      scope,
+      courseId: crs.id,
+      userId: student.id,
+      label: "a_tied",
+      title: "Tied Question A",
+      createdAt: tiedTime,
+    })
+    const qB = await seedQuestion({
+      scope,
+      courseId: crs.id,
+      userId: student.id,
+      label: "z_tied",
+      title: "Tied Question Z",
+      createdAt: tiedTime,
+    })
+    const qNewer = await seedQuestion({
+      scope,
+      courseId: crs.id,
+      userId: student.id,
+      label: "newer",
+      title: "Newest Question",
+      createdAt: newerTime,
+    })
+
+    const res = await app.request("/api/overview")
+    expect(res.status).toBe(200)
+    const data = (await res.json()) as OverviewResponse
+
+    const orderedIds = data.recentQuestions
+      .map((q) => q.id)
+      .filter((id) => id === qA.id || id === qB.id || id === qNewer.id)
+
+    const expectedTied = [qA.id, qB.id].sort((x, y) => (x < y ? 1 : -1))
+    expect(orderedIds).toEqual([qNewer.id, ...expectedTied])
+  })
 })

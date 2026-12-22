@@ -1,16 +1,20 @@
 import type { Client, InferResponseType } from "@gibiverse/api-client"
-import type {
-  SearchType,
-  SearchSort,
-  CourseMaterialType,
-  CourseMaterialSummary,
-  QuestionSummary,
+import {
+  OFFSET_MAX_PAGE,
+  SEARCH_ALL_PREVIEW_LIMIT,
+  SEARCH_COUNT_CAP,
+  type CourseMaterialSummary,
+  type CourseMaterialType,
+  type QuestionSummary,
+  type SearchCounts,
+  type SearchSort,
+  type SearchType,
 } from "@gibiverse/shared/types"
 
-export type { SearchType, SearchSort }
+export type { SearchType, SearchSort, SearchCounts }
 export type SearchTab = SearchType
 
-export const ALL_TAB_PREVIEW_LIMIT = 6
+export const ALL_TAB_PREVIEW_LIMIT = SEARCH_ALL_PREVIEW_LIMIT
 
 export type SearchResultCourseMaterial = Omit<
   CourseMaterialSummary,
@@ -37,13 +41,6 @@ export type SearchResultCourse = {
   questionsCount: number
 }
 
-export type SearchCounts = {
-  all: number
-  courseMaterials: number
-  questions: number
-  courses: number
-}
-
 export type SearchResponse = InferResponseType<
   Client["api"]["search"]["$get"],
   200
@@ -54,14 +51,41 @@ export type SearchFilterParams = {
   departmentId?: string | null
   courseId?: string | null
   courseMaterialType?: CourseMaterialType | null
+  unanswered?: boolean | null
   sort?: SearchSort | null
+  page?: number | null
+}
+
+/**
+ * Formats a capped search count, rendering `100+` when the API reports 101+.
+ */
+export function formatSearchCount(
+  count: number,
+  cap: number = SEARCH_COUNT_CAP
+): string {
+  if (count >= cap) {
+    return `${cap - 1}+`
+  }
+  return String(count)
+}
+
+/**
+ * Parses and clamps an offset `?page=` query param to 1..OFFSET_MAX_PAGE.
+ */
+export function parseSearchPage(raw?: string | null): number {
+  if (!raw) return 1
+  const parsed = Number.parseInt(raw, 10)
+  if (!Number.isFinite(parsed) || parsed < 1) return 1
+  return Math.min(OFFSET_MAX_PAGE, parsed)
 }
 
 export function emptySearchResponse(type: SearchType = "all"): SearchResponse {
   return {
     query: "",
     type,
+    matchMode: "fts",
     counts: { all: 0, courseMaterials: 0, questions: 0, courses: 0 },
+    pagination: null,
     courseMaterials: [],
     questions: [],
     courses: [],
@@ -82,8 +106,14 @@ function appendSearchParams(
   if (filters?.courseMaterialType) {
     params.set("courseMaterialType", filters.courseMaterialType)
   }
+  if (filters?.unanswered === true) {
+    params.set("unanswered", "true")
+  }
   if (filters?.sort) {
     params.set("sort", filters.sort)
+  }
+  if (type && type !== "all" && filters?.page && filters.page >= 1) {
+    params.set("page", String(Math.min(OFFSET_MAX_PAGE, filters.page)))
   }
 }
 
@@ -147,7 +177,7 @@ export function getSearchEmptyState(
       return {
         title: "No questions match these filters",
         description:
-          "Try clearing or adjusting the university or course filters.",
+          "Try clearing or adjusting the university, course, or unanswered filters.",
       }
     }
     if (type === "courses") {
@@ -184,4 +214,26 @@ export function getSearchEmptyState(
     title: "No results found",
     description: `We couldn't find any results matching "${trimmed}". Try checking for typos or searching for a course code.`,
   }
+}
+
+/**
+ * Computes a compact window of page numbers for offset pagination controls.
+ */
+export function buildPageWindow(
+  currentPage: number,
+  totalPages: number,
+  maxVisible = 5
+): number[] {
+  if (totalPages <= 0) return []
+  const half = Math.floor(maxVisible / 2)
+  let start = Math.max(1, currentPage - half)
+  const end = Math.min(totalPages, start + maxVisible - 1)
+  if (end - start + 1 < maxVisible) {
+    start = Math.max(1, end - maxVisible + 1)
+  }
+  const pages: number[] = []
+  for (let p = start; p <= end; p++) {
+    pages.push(p)
+  }
+  return pages
 }
