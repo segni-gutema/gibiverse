@@ -4,21 +4,13 @@ import { course, university } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
 import { question } from "../../db/schema/question.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
-import { vote } from "../../db/schema/vote.js"
-import { studentVoteProjection } from "../../lib/queries.js"
 import {
   courseWithCounts,
   formatCourseSummary,
   materialsCountSql,
   questionsCountSql,
 } from "../academic/index.js"
-import {
-  ok,
-  type Db,
-  type StudentIdentity,
-  type Result,
-  type DomainError,
-} from "../../lib/result.js"
+import { ok, type Db, type Result, type DomainError } from "../../lib/result.js"
 
 export type { DomainError as SearchError }
 export type SearchResult<T> = Result<T>
@@ -35,7 +27,6 @@ export type SearchMaterialsInput = {
 
 export type SearchQuestionsInput = {
   query: string
-  student: StudentIdentity | null
   universityId?: string
   courseId?: string
   sort?: SearchSort
@@ -53,7 +44,6 @@ export type SearchCoursesInput = {
 export type SearchAllInput = {
   query: string
   type: SearchType
-  student: StudentIdentity | null
   universityId?: string
   departmentId?: string
   courseId?: string
@@ -112,7 +102,7 @@ export function createSearch(deps: { db: Db }) {
   }
 
   async function searchQuestions(input: SearchQuestionsInput) {
-    const { query, student, universityId, courseId, sort, type } = input
+    const { query, universityId, courseId, sort, type } = input
     const searchPattern = `%${query}%`
 
     const baseCondition = or(
@@ -132,19 +122,11 @@ export function createSearch(deps: { db: Db }) {
     }
 
     const orderBy =
-      type === "questions" && sort === "most_voted"
-        ? [desc(question.voteScore), desc(question.createdAt)]
-        : type === "questions" && sort === "unanswered"
-          ? [asc(question.answerCount), desc(question.createdAt)]
-          : [desc(question.createdAt)]
+      type === "questions" && sort === "unanswered"
+        ? [asc(question.answerCount), desc(question.createdAt)]
+        : [desc(question.createdAt)]
 
-    const { studentVote, joinOn } = studentVoteProjection(
-      student?.id,
-      "question",
-      question.id
-    )
-
-    const base = db
+    const rows = await db
       .select({
         id: question.id,
         title: question.title,
@@ -157,17 +139,14 @@ export function createSearch(deps: { db: Db }) {
         universityName: university.name,
         studentId: question.userId,
         studentName: studentTable.name,
-        voteScore: question.voteScore,
         answerCount: question.answerCount,
-        studentVote,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
       .innerJoin(university, eq(course.universityId, university.id))
       .innerJoin(studentTable, eq(question.userId, studentTable.id))
-
-    const withVote = joinOn ? base.leftJoin(vote, joinOn) : base
-    const rows = await withVote.where(and(...conditions)).orderBy(...orderBy)
+      .where(and(...conditions))
+      .orderBy(...orderBy)
 
     return ok(rows)
   }
@@ -210,7 +189,6 @@ export function createSearch(deps: { db: Db }) {
     const {
       query,
       type,
-      student,
       universityId,
       departmentId,
       courseId,
@@ -302,7 +280,6 @@ export function createSearch(deps: { db: Db }) {
     if (type === "all" || type === "questions") {
       const res = await searchQuestions({
         query: trimmedQuery,
-        student,
         universityId,
         courseId,
         sort,

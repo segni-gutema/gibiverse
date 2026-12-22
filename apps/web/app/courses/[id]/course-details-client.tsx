@@ -394,10 +394,6 @@ export function CourseDetailsClient({
 
                     <div className="flex shrink-0 items-center gap-3 pt-2 sm:pt-0">
                       <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-semibold text-foreground">
-                        <span className="text-muted-foreground">Score:</span>
-                        <span>{q.voteScore}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-semibold text-foreground">
                         <span className="text-muted-foreground">Answers:</span>
                         <span>{q.answerCount}</span>
                       </span>

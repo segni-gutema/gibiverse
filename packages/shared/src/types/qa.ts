@@ -12,16 +12,10 @@ export type QuestionSummary = {
   courseName: string
   studentId: string
   studentName: string
-  voteScore: number
   answerCount: number
-  studentVote: number | null
 }
 
 /**
  * Question sorting options supported by Gibiverse.
  */
-export const QUESTION_SORT_OPTIONS = [
-  "newest",
-  "most_voted",
-  "unanswered",
-] as const
+export const QUESTION_SORT_OPTIONS = ["newest", "unanswered"] as const

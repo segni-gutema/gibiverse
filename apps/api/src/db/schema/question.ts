@@ -25,7 +25,6 @@ export const question = pgTable("question", {
       onDelete: "set null",
     }
   ),
-  voteScore: integer("vote_score").default(0).notNull(),
   answerCount: integer("answer_count").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
@@ -43,7 +42,6 @@ export const answer = pgTable("answer", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id),
-  voteScore: integer("vote_score").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

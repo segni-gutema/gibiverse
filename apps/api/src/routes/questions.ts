@@ -6,9 +6,9 @@ import {
   postAnswerSchema,
   acceptAnswerSchema,
 } from "@gibiverse/shared/validation"
-import { statusFor, studentFromUser } from "../lib/result.js"
+import { statusFor } from "../lib/result.js"
 import { validationErrorHandler } from "../lib/validation.js"
-import { requireAuth, optionalAuth } from "../middleware/auth.js"
+import { requireAuth } from "../middleware/auth.js"
 import type { createQa } from "../modules/qa/index.js"
 
 type QaDeps = { qa: ReturnType<typeof createQa> }
@@ -17,20 +17,15 @@ export function createQuestionRoutes({ qa }: QaDeps) {
   return new Hono()
     .get(
       "/",
-      optionalAuth,
       zValidator(
         "query",
         listQuestionsQuerySchema,
         validationErrorHandler("Invalid query parameters")
       ),
       async (c) => {
-        const user = c.get("user")
         const filters = c.req.valid("query")
 
-        const result = await qa.list({
-          student: studentFromUser(user),
-          filters,
-        })
+        const result = await qa.list({ filters })
 
         if (!result.ok) {
           return c.json(
@@ -42,14 +37,10 @@ export function createQuestionRoutes({ qa }: QaDeps) {
         return c.json(result.data)
       }
     )
-    .get("/:id", optionalAuth, async (c) => {
-      const user = c.get("user")
+    .get("/:id", async (c) => {
       const questionId = c.req.param("id")
 
-      const result = await qa.get({
-        student: studentFromUser(user),
-        questionId,
-      })
+      const result = await qa.get({ questionId })
 
       if (!result.ok) {
         return c.json({ error: result.error.message }, statusFor(result.error))

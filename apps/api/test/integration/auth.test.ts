@@ -233,6 +233,39 @@ describe("Auth API integration", () => {
     expect(authBody.student?.email).toBe(student.email)
   })
 
+  it("POST /api/votes returns 404 because Vote is removed in v2", async () => {
+    const res = await app.request("/api/votes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        targetType: "question",
+        targetId: "any-id",
+        value: 1,
+      }),
+    })
+    expect(res.status).toBe(404)
+  })
+
+  it("public Q&A and Search reads perform zero session lookups", async () => {
+    const { auth } = await import("../../src/lib/auth.js")
+    const spy = vi.spyOn(auth.api, "getSession")
+    onTestFinished(() => spy.mockRestore())
+
+    const headers = { cookie: "better-auth.session_token=fake-token" }
+    const qListRes = await app.request("/api/questions", { headers })
+    expect(qListRes.status).toBe(200)
+
+    const qDetailRes = await app.request("/api/questions/missing-id", {
+      headers,
+    })
+    expect(qDetailRes.status).toBe(404)
+
+    const searchRes = await app.request("/api/search?q=test", { headers })
+    expect(searchRes.status).toBe(200)
+
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it("POST /api/auth/sign-in/social initiates Google OAuth flow with redirect url", async () => {
     const res = await app.request("/api/auth/sign-in/social", {
       method: "POST",

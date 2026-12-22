@@ -253,7 +253,6 @@ describe("AnswerComposer (MSW POST /api/questions/:id/answers)", () => {
             studentId: "student-author-1",
             studentName: "Abebe Bikila",
             body: body.body,
-            voteScore: 0,
             isAccepted: false,
             createdAt: "2026-12-01T10:00:00.000Z",
           },
@@ -294,7 +293,6 @@ describe("AnswerComposer (MSW POST /api/questions/:id/answers)", () => {
       expect(onAnswerSubmitted).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "ans-new-1",
-          studentVote: null,
         })
       )
     })
@@ -338,8 +336,6 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
     studentName: "Abebe Bikila",
     title: "What is dynamic programming?",
     body: "Please explain memoization vs tabulation.",
-    voteScore: 3,
-    studentVote: null,
     answerCount: 1,
     acceptedAnswerId: null,
     createdAt: "2026-12-01T10:00:00.000Z",
@@ -351,8 +347,6 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
         studentId: "student-peer-2",
         studentName: "Tigist Haile",
         body: "Memoization is top-down; tabulation is bottom-up.",
-        voteScore: 2,
-        studentVote: null,
         isAccepted: false,
         createdAt: "2026-12-01T11:00:00.000Z",
         updatedAt: "2026-12-01T11:00:00.000Z",

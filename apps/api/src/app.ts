@@ -13,14 +13,12 @@ import type { EmailProvider } from "./email/types.js"
 import { createAcademic } from "./modules/academic/index.js"
 import { createCourseMaterials } from "./modules/course-materials/index.js"
 import { createQa } from "./modules/qa/index.js"
-import { createVoting } from "./modules/voting/index.js"
 import { createSearch } from "./modules/search/index.js"
 import { createOverview } from "./modules/overview/index.js"
 import { createStorage, type StorageProvider } from "./storage/index.js"
 import { createAcademicRoutes } from "./routes/academic.js"
 import { createQuestionRoutes } from "./routes/questions.js"
 import { createCourseMaterialRoutes } from "./routes/course-materials.js"
-import { createVoteRoutes } from "./routes/votes.js"
 import { createSearchRoutes } from "./routes/search.js"
 import { createOverviewRoutes } from "./routes/overview.js"
 
@@ -44,7 +42,6 @@ export function createApp(deps: AppDeps = {}) {
     storage: resolvedStorage,
   })
   const qa = createQa({ db: resolvedDb })
-  const voting = createVoting({ db: resolvedDb })
   const search = createSearch({ db: resolvedDb })
   const overview = createOverview({ db: resolvedDb })
 
@@ -88,7 +85,6 @@ export function createApp(deps: AppDeps = {}) {
       createCourseMaterialRoutes({ courseMaterials })
     )
     .route("/api/questions", createQuestionRoutes({ qa }))
-    .route("/api/votes", createVoteRoutes({ voting }))
     .route("/api/search", createSearchRoutes({ search }))
     .route("/api/overview", createOverviewRoutes({ overview }))
 

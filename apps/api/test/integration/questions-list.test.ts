@@ -19,7 +19,6 @@ type ListedQuestion = {
   courseName: string
   studentId: string
   studentName: string
-  voteScore: number
   answerCount: number
 }
 
@@ -62,14 +61,13 @@ async function seedQuestionListFixtures(prefix: string) {
   })
 
   const baseTime = Date.now()
-  const voted = await seedQuestion({
+  const oldest = await seedQuestion({
     scope,
-    label: "voted",
-    title: "Most voted Question",
-    body: "Has the highest Vote score.",
+    label: "oldest",
+    title: "Oldest Question",
+    body: "Posted earliest.",
     courseId: courseCs.id,
     userId: student.id,
-    voteScore: 10,
     answerCount: 2,
     createdAt: new Date(baseTime - 60_000),
   })
@@ -80,7 +78,6 @@ async function seedQuestionListFixtures(prefix: string) {
     body: "No Answers yet.",
     courseId: courseCs.id,
     userId: student.id,
-    voteScore: 1,
     answerCount: 0,
     createdAt: new Date(baseTime - 30_000),
   })
@@ -91,7 +88,6 @@ async function seedQuestionListFixtures(prefix: string) {
     body: "Posted most recently.",
     courseId: courseCs.id,
     userId: student.id,
-    voteScore: 0,
     answerCount: 3,
     createdAt: new Date(baseTime),
   })
@@ -102,7 +98,6 @@ async function seedQuestionListFixtures(prefix: string) {
     body: "About eigenvalues.",
     courseId: courseMath.id,
     userId: student.id,
-    voteScore: 5,
     answerCount: 1,
     createdAt: new Date(baseTime - 10_000),
   })
@@ -113,7 +108,7 @@ async function seedQuestionListFixtures(prefix: string) {
     courseCs,
     courseMath,
     student,
-    voted,
+    oldest,
     unanswered,
     newest,
     math,
@@ -136,7 +131,8 @@ describe("Questions listing API integration", () => {
     expect(match?.courseName).toBe("Algorithms")
     expect(match?.studentId).toBe(f.student.id)
     expect(match?.studentName).toBe("List Student")
-    expect(match?.voteScore).toBe(0)
+    expect("voteScore" in match!).toBe(false)
+    expect("studentVote" in match!).toBe(false)
     expect(match?.answerCount).toBe(3)
   })
 
@@ -151,23 +147,15 @@ describe("Questions listing API integration", () => {
     expect(rows.map((row) => row.id)).toEqual([
       f.newest.id,
       f.unanswered.id,
-      f.voted.id,
+      f.oldest.id,
     ])
   })
 
-  it("GET /api/questions sorts by most_voted", async () => {
-    const f = await seedQuestionListFixtures("ql_most_voted")
-
-    const res = await app.request(
-      `/api/questions?courseId=${encodeURIComponent(f.courseCs.id)}&sort=most_voted`
-    )
-    expect(res.status).toBe(200)
-    const rows = (await res.json()) as ListedQuestion[]
-    expect(rows.map((row) => row.id)).toEqual([
-      f.voted.id,
-      f.unanswered.id,
-      f.newest.id,
-    ])
+  it("GET /api/questions rejects deprecated most_voted sort with 400", async () => {
+    const res = await app.request("/api/questions?sort=most_voted")
+    expect(res.status).toBe(400)
+    const payload = (await res.json()) as { error: string }
+    expect(payload.error).toMatch(/sort/i)
   })
 
   it("GET /api/questions sorts unanswered first", async () => {

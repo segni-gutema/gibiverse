@@ -6,12 +6,10 @@ import { Hono } from "hono"
 import { onTestFinished } from "vitest"
 import db from "../../src/db/index.js"
 import { courseMaterial } from "../../src/db/schema/course-material.js"
-import { vote } from "../../src/db/schema/vote.js"
 import { auth } from "../../src/lib/auth.js"
 import { createCourseMaterials } from "../../src/modules/course-materials/index.js"
 import { createCourseMaterialRoutes } from "../../src/routes/course-materials.js"
 import { LocalStorage, type StorageProvider } from "../../src/storage/index.js"
-import type { TestScope } from "./fixtures.js"
 
 export async function createTempStorageDir(
   prefix = "gibiverse-cm-test-"
@@ -68,28 +66,6 @@ export function pdfFile(options?: {
     type: "application/pdf",
     data,
   }
-}
-
-export async function seedVote(options: {
-  scope: TestScope
-  userId: string
-  targetType: "question" | "answer"
-  targetId: string
-  value: 1 | -1
-  label?: string
-}): Promise<{ id: string }> {
-  const id = options.scope.id(options.label ?? "vote")
-  await db.insert(vote).values({
-    id,
-    userId: options.userId,
-    targetType: options.targetType,
-    targetId: options.targetId,
-    value: options.value,
-  })
-  onTestFinished(async () => {
-    await db.delete(vote).where(eq(vote.id, id))
-  })
-  return { id }
 }
 
 export class InMemoryStorage implements StorageProvider {

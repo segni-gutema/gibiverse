@@ -308,7 +308,6 @@ export async function seedQuestion(options: {
   label?: string
   title?: string
   body?: string
-  voteScore?: number
   answerCount?: number
   createdAt?: Date
 }): Promise<SeededQuestion> {
@@ -323,9 +322,6 @@ export async function seedQuestion(options: {
     body,
     courseId: options.courseId,
     userId: options.userId,
-    ...(options.voteScore !== undefined
-      ? { voteScore: options.voteScore }
-      : {}),
     ...(options.answerCount !== undefined
       ? { answerCount: options.answerCount }
       : {}),

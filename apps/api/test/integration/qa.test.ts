@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm"
 import { describe, expect, it } from "vitest"
 import db from "../../src/db/index.js"
 import { answer, question } from "../../src/db/schema/question.js"
-import { vote } from "../../src/db/schema/vote.js"
 import { createQa } from "../../src/modules/qa/index.js"
 import {
   createTestScope,
@@ -10,11 +9,7 @@ import {
   seedQuestion,
   seedStudent,
 } from "./fixtures.js"
-import {
-  registerQuestionCleanup,
-  registerVoteCleanupById,
-  seedAnswer,
-} from "./qa-helpers.js"
+import { registerQuestionCleanup, seedAnswer } from "./qa-helpers.js"
 
 const qa = createQa({ db })
 
@@ -147,7 +142,7 @@ describe("Q&A domain module integration", () => {
     expect(result.data.body).toBe(specialBody)
   })
 
-  it("list returns Questions for a Course and enriches Student Vote", async () => {
+  it("list returns Questions for a Course without vote fields", async () => {
     const scope = createTestScope("qa_list")
     const academic = await seedAcademicHierarchy({
       scope,
@@ -159,11 +154,6 @@ describe("Q&A domain module integration", () => {
       label: "author",
       name: "QA Author",
     })
-    const respondent = await seedStudent({
-      scope,
-      label: "resp",
-      name: "QA Respondent",
-    })
     const seededQ = await seedQuestion({
       scope,
       courseId: academic.courseId,
@@ -172,35 +162,15 @@ describe("Q&A domain module integration", () => {
       body: "Body for list",
     })
 
-    const voteId = scope.id("vote")
-    await db.insert(vote).values({
-      id: voteId,
-      userId: respondent.id,
-      targetType: "question",
-      targetId: seededQ.id,
-      value: 1,
-    })
-    registerVoteCleanupById(voteId)
-
-    const anon = await qa.list({
-      student: null,
+    const result = await qa.list({
       filters: { courseId: academic.courseId, sort: "newest" },
     })
-    expect(anon.ok).toBe(true)
-    if (!anon.ok) return
-    const anonRow = anon.data.find((row) => row.id === seededQ.id)
-    expect(anonRow).toBeDefined()
-    expect(anonRow?.studentVote).toBeNull()
-
-    const asRespondent = await qa.list({
-      student: { id: respondent.id, name: respondent.name },
-      filters: { courseId: academic.courseId, sort: "newest" },
-    })
-    expect(asRespondent.ok).toBe(true)
-    if (!asRespondent.ok) return
-    const voted = asRespondent.data.find((row) => row.id === seededQ.id)
-    expect(voted).toBeDefined()
-    expect(voted?.studentVote).toBe(1)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const row = result.data.find((item) => item.id === seededQ.id)
+    expect(row).toBeDefined()
+    expect("voteScore" in row!).toBe(false)
+    expect("studentVote" in row!).toBe(false)
   })
 
   it("get returns Question with Answers and Accepted Answer flag", async () => {
@@ -244,7 +214,6 @@ describe("Q&A domain module integration", () => {
     expect(accepted.data.acceptedAnswerId).toBe(seededA.id)
 
     const detail = await qa.get({
-      student: null,
       questionId: seededQ.id,
     })
     expect(detail.ok).toBe(true)
@@ -257,7 +226,6 @@ describe("Q&A domain module integration", () => {
 
   it("get returns not_found for unknown Question", async () => {
     const result = await qa.get({
-      student: null,
       questionId: "missing-question",
     })
     expect(result.ok).toBe(false)

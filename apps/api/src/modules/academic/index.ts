@@ -155,7 +155,6 @@ export function createAcademic(deps: { db: Db }) {
           id: question.id,
           title: question.title,
           body: question.body,
-          voteScore: question.voteScore,
           answerCount: question.answerCount,
           acceptedAnswerId: question.acceptedAnswerId,
           createdAt: question.createdAt,

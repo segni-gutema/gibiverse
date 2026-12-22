@@ -30,22 +30,6 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
 
     if (userIds.length > 0) {
       await client.query(
-        `DELETE FROM vote
-         WHERE user_id = ANY($1::text[])
-            OR (target_type = 'question' AND target_id IN (
-                  SELECT id FROM question WHERE user_id = ANY($1::text[])
-                ))
-            OR (target_type = 'answer' AND target_id IN (
-                  SELECT id FROM answer
-                  WHERE user_id = ANY($1::text[])
-                     OR question_id IN (
-                          SELECT id FROM question WHERE user_id = ANY($1::text[])
-                        )
-                ))`,
-        [userIds]
-      )
-
-      await client.query(
         `UPDATE question
          SET accepted_answer_id = NULL
          WHERE accepted_answer_id IN (

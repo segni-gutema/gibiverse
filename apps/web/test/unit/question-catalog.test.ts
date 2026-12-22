@@ -24,9 +24,9 @@ test("buildQuestionsQuery includes course and non-default sort", () => {
     buildQuestionsQuery({
       courseId: "course_1",
       universityId: "uni_1",
-      sort: "most_voted",
+      sort: "unanswered",
     })
-  ).toBe("/api/questions?courseId=course_1&universityId=uni_1&sort=most_voted")
+  ).toBe("/api/questions?courseId=course_1&universityId=uni_1&sort=unanswered")
 })
 
 test("questionCatalogEmptyState distinguishes filtered vs empty catalog", () => {

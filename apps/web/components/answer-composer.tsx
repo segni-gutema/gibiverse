@@ -79,7 +79,7 @@ export function AnswerComposer({
       const created = await res.json()
       setBody("")
       setActiveTab("write")
-      onAnswerSubmitted({ ...created, studentVote: null })
+      onAnswerSubmitted(created)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to post answer.")
     } finally {

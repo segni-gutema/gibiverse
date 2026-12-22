@@ -254,7 +254,7 @@ describe("Courses API integration", () => {
         title: string
         courseMaterialType: string
       }>
-      questions: Array<{ id: string; title: string; voteScore: number }>
+      questions: Array<{ id: string; title: string; answerCount: number }>
     }
 
     expect(body.id).toBe(f.course1.id)

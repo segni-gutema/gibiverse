@@ -97,7 +97,6 @@ async function seedSearchFixture(prefix: string) {
     label: "q_cs",
     title: `How does quantum entanglement scale ${token}?`,
     body: "Working through EPR state calculations",
-    voteScore: 4,
     answerCount: 1,
   })
   const questionMath = await seedQuestion({
@@ -107,7 +106,6 @@ async function seedSearchFixture(prefix: string) {
     label: "q_math",
     title: "Gram-Schmidt orthogonalization confusion",
     body: `Need clarification on normalising eigenvectors ${token}`,
-    voteScore: 2,
     answerCount: 0,
   })
 

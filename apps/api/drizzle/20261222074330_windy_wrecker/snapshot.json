@@ -1,0 +1,119 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0a6a031c-44d3-44bc-8798-01a5e1e4ec44",
+  "prevIds": [
+    "d620ecc6-2ade-409b-b9cd-a375b29781e7"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vote"
+      ],
+      "writes": [
+        "s|tbl|public.vote",
+        "n|tbl|public.vote",
+        "e|tbl|public.vote",
+        "n|rel|public.vote",
+        "n|type|public.vote"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "question",
+        "vote_score"
+      ],
+      "writes": [
+        "s|col|public.question.vote_score",
+        "n|col|public.question.vote_score",
+        "e|col|public.question.vote_score"
+      ],
+      "reads": [
+        "n|tbl|public.question",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "answer",
+        "vote_score"
+      ],
+      "writes": [
+        "s|col|public.answer.vote_score",
+        "n|col|public.answer.vote_score",
+        "e|col|public.answer.vote_score"
+      ],
+      "reads": [
+        "n|tbl|public.answer",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"vote\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"question\",\"vote_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"answer\",\"vote_score\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"target_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"target_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"value\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vote\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"vote\",\"vote_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"vote\",\"vote_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"vote\",\"vote_user_target_unique\"]"
+    }
+  ]
+}

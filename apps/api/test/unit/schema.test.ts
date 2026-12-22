@@ -24,8 +24,6 @@ describe("Drizzle schema barrel", () => {
       "answer",
       "questionRelations",
       "answerRelations",
-      "vote",
-      "voteRelations",
     ] as const
 
     for (const name of expectedExports) {
@@ -45,7 +43,6 @@ describe("Drizzle schema barrel", () => {
       "courseMaterial",
       "question",
       "answer",
-      "vote",
     ] as const
 
     for (const table of queryableTables) {

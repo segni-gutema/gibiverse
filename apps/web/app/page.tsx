@@ -2,10 +2,10 @@ import Link from "next/link"
 import {
   ArrowRight,
   BookOpen,
+  Clock,
   GraduationCap,
   MessageSquareQuote,
   Sparkles,
-  TrendingUp,
 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
@@ -192,8 +192,8 @@ export default async function HomePage() {
                   Course Q&amp;A
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Ask academic questions, get answers from classmates, vote on
-                  questions and answers, and discuss coursework.
+                  Ask academic questions, get answers from classmates, and
+                  discuss coursework.
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -204,7 +204,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Activity Feeds: Recent Course Materials & Active Questions */}
+        {/* Activity Feeds: Recent Course Materials & Recent Questions */}
         <section aria-labelledby="activity-feeds-heading" className="space-y-4">
           <h2 id="activity-feeds-heading" className="sr-only">
             Platform Activity Feeds
@@ -297,13 +297,13 @@ export default async function HomePage() {
               )}
             </div>
 
-            {/* Active Questions Feed — ordered by discussion activity */}
+            {/* Recent Questions Feed — ordered newest first */}
             <div className="flex flex-col space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="size-5 text-primary" />
+                  <Clock className="size-5 text-primary" />
                   <h3 className="text-lg font-bold text-foreground">
-                    Active Questions
+                    Recent Questions
                   </h3>
                 </div>
                 <Link
@@ -362,14 +362,6 @@ export default async function HomePage() {
                               {q.answerCount === 1
                                 ? "1 answer"
                                 : `${q.answerCount} answers`}
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              className="text-xs text-muted-foreground"
-                            >
-                              {q.voteScore >= 0
-                                ? `+${q.voteScore} votes`
-                                : `${q.voteScore} votes`}
                             </Badge>
                           </div>
                           <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">

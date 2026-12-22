@@ -7,7 +7,6 @@ import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { AnswerComposer } from "./answer-composer"
 import { MarkdownRenderer } from "./markdown-renderer"
-import { VoteControls } from "./vote-controls"
 import { client } from "@gibiverse/api-client"
 import {
   canAcceptAnswer,
@@ -100,27 +99,9 @@ export function QuestionDiscussion({
 
       {/* Question Main Card */}
       <article
-        className="flex flex-col gap-5 rounded-xl border bg-card p-6 shadow-xs sm:flex-row sm:p-8"
+        className="flex flex-col gap-5 rounded-xl border bg-card p-6 shadow-xs sm:p-8"
         data-testid="question-main-article"
       >
-        <div className="shrink-0 pt-0.5">
-          <VoteControls
-            targetType="question"
-            targetId={question.id}
-            initialScore={question.voteScore}
-            initialStudentVote={question.studentVote}
-            orientation="vertical"
-            size="default"
-            onVoteChange={(newScore, newStudentVote) => {
-              setQuestion((prev) => ({
-                ...prev,
-                voteScore: newScore,
-                studentVote: newStudentVote,
-              }))
-            }}
-          />
-        </div>
-
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{question.courseCode}</Badge>
@@ -208,31 +189,6 @@ export function QuestionDiscussion({
                   data-testid={`answer-card-${ans.id}`}
                   data-accepted={isAccepted ? "true" : "false"}
                 >
-                  <div className="shrink-0 pt-0.5">
-                    <VoteControls
-                      targetType="answer"
-                      targetId={ans.id}
-                      initialScore={ans.voteScore}
-                      initialStudentVote={ans.studentVote}
-                      orientation="vertical"
-                      size="sm"
-                      onVoteChange={(newScore, newStudentVote) => {
-                        setQuestion((prev) => ({
-                          ...prev,
-                          answers: prev.answers.map((a) =>
-                            a.id === ans.id
-                              ? {
-                                  ...a,
-                                  voteScore: newScore,
-                                  studentVote: newStudentVote,
-                                }
-                              : a
-                          ),
-                        }))
-                      }}
-                    />
-                  </div>
-
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                       <div className="flex items-center gap-2">

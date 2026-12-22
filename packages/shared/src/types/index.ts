@@ -9,7 +9,6 @@ export * from "./course-material"
 export * from "./academic"
 
 // Subpath compatibility: re-export validation schemas and inferred types from ./validation
-export * from "../validation/vote"
 export * from "../validation/qa"
 export * from "../validation/search"
 export * from "../validation/course-material"

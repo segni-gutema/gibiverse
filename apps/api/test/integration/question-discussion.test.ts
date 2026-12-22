@@ -105,7 +105,6 @@ describe("Question discussion API integration", () => {
       body: string
       questionId: string
       userId: string
-      voteScore: number
       createdAt: string
     }
     expect(data.id).toBeTruthy()
@@ -114,7 +113,7 @@ describe("Question discussion API integration", () => {
     )
     expect(data.questionId).toBe(seededQ.id)
     expect(data.userId).toBe(respondent.userId)
-    expect(data.voteScore).toBe(0)
+    expect("voteScore" in data).toBe(false)
 
     const [qRow] = await db
       .select({ answerCount: question.answerCount })

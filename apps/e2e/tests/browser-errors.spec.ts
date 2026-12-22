@@ -99,7 +99,7 @@ test.describe("Browser error and network failure journeys", () => {
     await expect(page).toHaveURL(/\/questions\/ask/)
   })
 
-  test("Answer submission and Vote show error alerts when API fails", async ({
+  test("Answer submission shows error alert when API fails", async ({
     page,
     seedStudent,
   }) => {
@@ -110,7 +110,7 @@ test.describe("Browser error and network failure journeys", () => {
     const student = await seedStudent()
     await signInStudentViaUi(page, student)
 
-    // Create a real Question to test Answer and Vote failure handling on its detail page
+    // Create a real Question to test Answer failure handling on its detail page
     const createRes = await page.request.post("/api/questions", {
       data: {
         courseId: "course_cs201",
@@ -125,32 +125,6 @@ test.describe("Browser error and network failure journeys", () => {
     await expect(
       page.getByRole("heading", { name: questionTitle })
     ).toBeVisible()
-
-    // Abort Vote request -> reverts optimistic score back to 0 and shows role="alert"
-    let resolveVoteAborted: () => void = () => {}
-    const voteAbortedPromise = new Promise<void>((resolve) => {
-      resolveVoteAborted = resolve
-    })
-    await page.route("**/api/votes", async (route) => {
-      if (route.request().method() === "POST") {
-        await route.abort("failed")
-        resolveVoteAborted()
-        return
-      }
-      await route.continue()
-    })
-
-    const upvoteButton = page.getByTestId(`upvote-button-${createdQuestion.id}`)
-    const voteScore = page.getByTestId(`vote-score-${createdQuestion.id}`)
-
-    await expect(voteScore).toHaveText("0")
-    await upvoteButton.click()
-    await voteAbortedPromise
-    await expect(voteScore).toHaveText("0")
-    await expect(upvoteButton).toHaveAttribute("aria-pressed", "false")
-    await expect(
-      page.getByTestId("question-main-article").getByRole("alert")
-    ).toContainText("Failed to save vote. Please try again.")
 
     // Fail Answer submission with 500 -> shows role="alert" and keeps draft text
     await page.route("**/api/questions/*/answers", async (route) => {

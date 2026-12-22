@@ -41,7 +41,6 @@ type OverviewResponse = {
     courseName: string
     studentId: string
     studentName: string
-    voteScore: number
     answerCount: number
   }>
 }
@@ -194,7 +193,6 @@ describe("Overview API integration", () => {
     expect(foundQ1?.title).toBe("How to diagonalize a 3x3 symmetric matrix?")
     expect(foundQ1?.courseCode).toBe(courseActive2.code)
     expect(foundQ1?.studentName).toBe("Alex Learner")
-    expect(foundQ1?.voteScore).toBe(0)
     expect(foundQ1?.answerCount).toBe(0)
   })
 })

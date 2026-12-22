@@ -46,7 +46,6 @@ export type ScopedQuestion = {
   id: string
   title: string
   body: string
-  voteScore: number
   answerCount: number
   acceptedAnswerId: string | null
   createdAt: string | Date

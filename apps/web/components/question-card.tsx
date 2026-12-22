@@ -4,7 +4,6 @@ import Link from "next/link"
 import { MessageCircle } from "lucide-react"
 import { cn } from "@gibiverse/ui/lib/utils"
 import { Badge } from "@gibiverse/ui/components/badge"
-import { VoteControls } from "@/components/vote-controls"
 import { formatRelativeUploadDate } from "@/lib/formatters"
 
 export interface QuestionCardItem {
@@ -22,9 +21,6 @@ export interface QuestionCardItem {
     name?: string
   } | null
   answerCount: number
-  voteScore: number
-  studentVote?: number | null
-  userVote?: number | null
   createdAt: string | Date
 }
 
@@ -40,10 +36,6 @@ export function QuestionCard({
   const universityName = universityNameProp ?? question.universityName ?? null
   const courseCode = question.course?.code ?? question.courseCode ?? ""
   const authorName = question.author?.name ?? question.authorName ?? "Anonymous"
-  const initialStudentVote =
-    question.studentVote !== undefined
-      ? question.studentVote
-      : (question.userVote ?? null)
   const createdAtStr =
     typeof question.createdAt === "string"
       ? question.createdAt
@@ -54,16 +46,6 @@ export function QuestionCard({
       className="group flex gap-4 rounded-xl border border-border bg-card p-5 shadow-xs transition-all hover:border-foreground/20 hover:shadow-md"
       data-testid={testId ?? `question-card-${question.id}`}
     >
-      <div className="flex shrink-0 flex-col items-center justify-start pt-0.5">
-        <VoteControls
-          targetType="question"
-          targetId={question.id}
-          initialScore={question.voteScore}
-          initialStudentVote={initialStudentVote}
-          orientation="vertical"
-          size="sm"
-        />
-      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

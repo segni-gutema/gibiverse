@@ -9,8 +9,6 @@ import type {
 import { course } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
 import { question, answer } from "../../db/schema/question.js"
-import { vote } from "../../db/schema/vote.js"
-import { studentVoteProjection } from "../../lib/queries.js"
 import {
   ok,
   err,
@@ -94,11 +92,8 @@ export function createQa(deps: { db: Db }) {
     return ok(created)
   }
 
-  async function list(input: {
-    student: StudentIdentity | null
-    filters: ListFilters
-  }) {
-    const { student, filters } = input
+  async function list(input: { filters: ListFilters }) {
+    const { filters } = input
     const filterClauses: SQL[] = []
     if (filters.courseId) {
       filterClauses.push(eq(question.courseId, filters.courseId))
@@ -108,17 +103,9 @@ export function createQa(deps: { db: Db }) {
     }
 
     const orderBy =
-      filters.sort === "most_voted"
-        ? [desc(question.voteScore), desc(question.createdAt)]
-        : filters.sort === "unanswered"
-          ? [asc(question.answerCount), desc(question.createdAt)]
-          : [desc(question.createdAt)]
-
-    const { studentVote, joinOn } = studentVoteProjection(
-      student?.id,
-      "question",
-      question.id
-    )
+      filters.sort === "unanswered"
+        ? [asc(question.answerCount), desc(question.createdAt)]
+        : [desc(question.createdAt)]
 
     const base = db
       .select({
@@ -131,35 +118,24 @@ export function createQa(deps: { db: Db }) {
         courseName: course.name,
         studentId: question.userId,
         studentName: studentTable.name,
-        voteScore: question.voteScore,
         answerCount: question.answerCount,
-        studentVote,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
       .innerJoin(studentTable, eq(question.userId, studentTable.id))
 
-    const withVote = joinOn ? base.leftJoin(vote, joinOn) : base
     const filtered =
-      filterClauses.length > 0
-        ? withVote.where(and(...filterClauses))
-        : withVote
+      filterClauses.length > 0 ? base.where(and(...filterClauses)) : base
 
     const rows = await filtered.orderBy(...orderBy)
 
     return ok(rows)
   }
 
-  async function get(input: {
-    student: StudentIdentity | null
-    questionId: string
-  }) {
-    const { student, questionId } = input
+  async function get(input: { questionId: string }) {
+    const { questionId } = input
 
-    const { studentVote: qStudentVote, joinOn: qJoinOn } =
-      studentVoteProjection(student?.id, "question", question.id)
-
-    const qBase = db
+    const [qRow] = await db
       .select({
         id: question.id,
         title: question.title,
@@ -171,16 +147,12 @@ export function createQa(deps: { db: Db }) {
         courseName: course.name,
         studentId: question.userId,
         studentName: studentTable.name,
-        voteScore: question.voteScore,
         answerCount: question.answerCount,
         acceptedAnswerId: question.acceptedAnswerId,
-        studentVote: qStudentVote,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
       .innerJoin(studentTable, eq(question.userId, studentTable.id))
-
-    const [qRow] = await (qJoinOn ? qBase.leftJoin(vote, qJoinOn) : qBase)
       .where(eq(question.id, questionId))
       .limit(1)
 
@@ -188,25 +160,18 @@ export function createQa(deps: { db: Db }) {
       return err("not_found", "Question not found")
     }
 
-    const { studentVote: aStudentVote, joinOn: aJoinOn } =
-      studentVoteProjection(student?.id, "answer", answer.id)
-
-    const aBase = db
+    const answers = await db
       .select({
         id: answer.id,
         body: answer.body,
         questionId: answer.questionId,
         studentId: answer.userId,
         studentName: studentTable.name,
-        voteScore: answer.voteScore,
         createdAt: answer.createdAt,
         updatedAt: answer.updatedAt,
-        studentVote: aStudentVote,
       })
       .from(answer)
       .innerJoin(studentTable, eq(answer.userId, studentTable.id))
-
-    const answers = await (aJoinOn ? aBase.leftJoin(vote, aJoinOn) : aBase)
       .where(eq(answer.questionId, questionId))
       .orderBy(asc(answer.createdAt))
     const answersWithAccepted = answers.map((ans) => ({

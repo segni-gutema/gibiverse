@@ -75,17 +75,12 @@ export function createOverview(deps: { db: Db }) {
           courseName: course.name,
           studentId: question.userId,
           studentName: student.name,
-          voteScore: question.voteScore,
           answerCount: question.answerCount,
         })
         .from(question)
         .innerJoin(course, eq(question.courseId, course.id))
         .innerJoin(student, eq(question.userId, student.id))
-        // Rank by discussion activity: answers weighted 2x + vote score, then recency
-        .orderBy(
-          desc(sql`${question.answerCount} * 2 + ${question.voteScore}`),
-          desc(question.createdAt)
-        )
+        .orderBy(desc(question.createdAt), desc(question.id))
         .limit(6),
     ])
 

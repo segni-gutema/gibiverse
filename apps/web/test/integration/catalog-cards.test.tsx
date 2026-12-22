@@ -45,8 +45,6 @@ test("QuestionCard renders title, body, author, course code, answer count, and l
         universityName: "Addis Ababa University",
         course: { id: "c-1", code: "CS301", name: "Operating Systems" },
         answerCount: 3,
-        voteScore: 5,
-        userVote: null,
         createdAt: new Date().toISOString(),
       }}
       testId="question-card-q-1"

@@ -64,7 +64,6 @@ const ALL_MATERIAL_TYPE = "__all_types__"
 
 const QUESTION_SORT_OPTIONS: { value: QuestionSort; label: string }[] = [
   { value: "newest", label: "Newest" },
-  { value: "most_voted", label: "Most Voted" },
   { value: "unanswered", label: "Unanswered" },
 ]
 

@@ -10,9 +10,9 @@ import {
 describe("questionSortSchema", () => {
   it("validates allowed sort options and rejects invalid values", () => {
     expect(questionSortSchema.safeParse("newest").success).toBe(true)
-    expect(questionSortSchema.safeParse("most_voted").success).toBe(true)
     expect(questionSortSchema.safeParse("unanswered").success).toBe(true)
 
+    expect(questionSortSchema.safeParse("most_voted").success).toBe(false)
     expect(questionSortSchema.safeParse("popular").success).toBe(false)
     expect(questionSortSchema.safeParse("").success).toBe(false)
     expect(questionSortSchema.safeParse("   ").success).toBe(false)
@@ -169,14 +169,14 @@ describe("listQuestionsQuerySchema", () => {
     const whitespace = listQuestionsQuerySchema.safeParse({
       courseId: "  ",
       departmentId: " dept-1 ",
-      sort: " most_voted ",
+      sort: " unanswered ",
     })
     expect(whitespace.success).toBe(true)
     if (whitespace.success) {
       expect(whitespace.data).toEqual({
         courseId: undefined,
         departmentId: "dept-1",
-        sort: "most_voted",
+        sort: "unanswered",
       })
     }
 

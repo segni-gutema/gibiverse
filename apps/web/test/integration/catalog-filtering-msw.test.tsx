@@ -39,8 +39,6 @@ const INITIAL_QUESTIONS: CatalogQuestion[] = [
     studentName: "Abebe Bikila",
     title: "Binary search edge cases",
     body: "How to avoid integer overflow?",
-    voteScore: 5,
-    studentVote: null,
     answerCount: 1,
     createdAt: "2026-11-10T12:00:00.000Z",
   },
@@ -122,9 +120,9 @@ describe("QuestionCatalogClient (MSW sorting & error states)", () => {
         return HttpResponse.json([
           {
             ...INITIAL_QUESTIONS[0]!,
-            id: "q-voted",
-            title: "Top Voted Question",
-            voteScore: 42,
+            id: "q-unanswered",
+            title: "Unanswered Question",
+            answerCount: 0,
           },
         ])
       })
@@ -138,15 +136,15 @@ describe("QuestionCatalogClient (MSW sorting & error states)", () => {
       />
     )
 
-    await user.click(screen.getByRole("button", { name: "Most Voted" }))
+    await user.click(screen.getByRole("button", { name: "Unanswered" }))
 
     await waitFor(() => {
-      expect(screen.getByText("Top Voted Question")).toBeInTheDocument()
+      expect(screen.getByText("Unanswered Question")).toBeInTheDocument()
     })
-    expect(capturedSorts).toEqual(["most_voted"])
+    expect(capturedSorts).toEqual(["unanswered"])
 
     server.use(http.get("*/api/questions", () => HttpResponse.error()))
-    await user.click(screen.getByRole("button", { name: "Unanswered" }))
+    await user.click(screen.getByRole("button", { name: "Newest" }))
 
     expect(await screen.findByRole("alert")).toBeInTheDocument()
   })

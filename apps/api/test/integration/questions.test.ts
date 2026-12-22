@@ -118,7 +118,6 @@ describe("Questions creation API integration", () => {
       body: string
       courseId: string
       userId: string
-      voteScore: number
       answerCount: number
     }
 
@@ -129,7 +128,7 @@ describe("Questions creation API integration", () => {
     )
     expect(payload.courseId).toBe(academic.courseId)
     expect(payload.userId).toBe(student.userId)
-    expect(payload.voteScore).toBe(0)
+    expect("voteScore" in payload).toBe(false)
     expect(payload.answerCount).toBe(0)
 
     const [row] = await db
