@@ -1,3 +1,5 @@
+import { CATALOG_SORT_OPTIONS, type CatalogSort } from "./pagination"
+
 /**
  * Allowed course material classifications in Gibiverse.
  */
@@ -9,6 +11,9 @@ export const COURSE_MATERIAL_TYPES = [
   "lab",
   "other",
 ] as const
+
+export const COURSE_MATERIAL_SORT_OPTIONS = CATALOG_SORT_OPTIONS
+export type CourseMaterialSort = CatalogSort
 
 export type CourseMaterialType = (typeof COURSE_MATERIAL_TYPES)[number]
 

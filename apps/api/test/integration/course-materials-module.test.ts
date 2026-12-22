@@ -239,7 +239,7 @@ describe("Course Materials module integration (presigned flow)", () => {
     })
     expect(listRes.ok).toBe(true)
     if (listRes.ok) {
-      expect(listRes.data.map((r) => r.title)).toContain("Read Flow Exam")
+      expect(listRes.data.items.map((r) => r.title)).toContain("Read Flow Exam")
     }
 
     const detailRes = await courseMaterials.get(uploaded.data.id)

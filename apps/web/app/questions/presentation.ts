@@ -1,5 +1,6 @@
 import type { Client, InferResponseType } from "@gibiverse/api-client"
 import {
+  QUESTION_SORT_OPTIONS,
   postAnswerSchema,
   type QuestionSort,
   type QuestionSummary,
@@ -12,6 +13,7 @@ export type QuestionCatalogFilters = {
   universityId: string | null
   departmentId?: string | null
   sort: QuestionSort
+  unanswered?: boolean
 }
 
 export type CatalogQuestion = QuestionSummary
@@ -25,8 +27,59 @@ export function hasActiveQuestionFilters(
   filters: QuestionCatalogFilters
 ): boolean {
   return Boolean(
-    filters.courseId || filters.universityId || filters.departmentId
+    filters.courseId ||
+    filters.universityId ||
+    filters.departmentId ||
+    filters.unanswered
   )
+}
+
+export function isDefaultQuestionFilters(
+  filters: QuestionCatalogFilters
+): boolean {
+  return !hasActiveQuestionFilters(filters) && filters.sort === "newest"
+}
+
+function firstParam(value: string | string[] | undefined): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim()
+    return trimmed.length > 0 ? trimmed : null
+  }
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    const trimmed = value[0].trim()
+    return trimmed.length > 0 ? trimmed : null
+  }
+  return null
+}
+
+export function parseQuestionSearchParams(
+  searchParams: Record<string, string | string[] | undefined>
+): QuestionCatalogFilters {
+  const rawSort = firstParam(searchParams.sort)
+  const sort = QUESTION_SORT_OPTIONS.find((s) => s === rawSort) ?? "newest"
+  const rawUnanswered = firstParam(searchParams.unanswered)?.toLowerCase()
+  const unanswered = rawUnanswered === "true" || rawUnanswered === "1"
+  return {
+    universityId: firstParam(searchParams.universityId),
+    departmentId: firstParam(searchParams.departmentId),
+    courseId: firstParam(searchParams.courseId),
+    sort,
+    unanswered,
+  }
+}
+
+export function questionFiltersToSearchParams(
+  filters: QuestionCatalogFilters
+): URLSearchParams {
+  const params = new URLSearchParams()
+  if (filters.universityId) params.set("universityId", filters.universityId)
+  if (filters.departmentId) params.set("departmentId", filters.departmentId)
+  if (filters.courseId) params.set("courseId", filters.courseId)
+  if (filters.unanswered) params.set("unanswered", "true")
+  if (filters.sort && filters.sort !== "newest") {
+    params.set("sort", filters.sort)
+  }
+  return params
 }
 
 export function questionCatalogEmptyState(
@@ -47,13 +100,7 @@ export function questionCatalogEmptyState(
 }
 
 export function buildQuestionsQuery(filters: QuestionCatalogFilters): string {
-  const params = new URLSearchParams()
-  if (filters.courseId) params.set("courseId", filters.courseId)
-  if (filters.universityId) params.set("universityId", filters.universityId)
-  if (filters.departmentId) params.set("departmentId", filters.departmentId)
-  if (filters.sort && filters.sort !== "newest") {
-    params.set("sort", filters.sort)
-  }
+  const params = questionFiltersToSearchParams(filters)
   const qs = params.toString()
   return qs ? `/api/questions?${qs}` : "/api/questions"
 }

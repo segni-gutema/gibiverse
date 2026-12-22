@@ -10,8 +10,9 @@ import {
 describe("questionSortSchema", () => {
   it("validates allowed sort options and rejects invalid values", () => {
     expect(questionSortSchema.safeParse("newest").success).toBe(true)
-    expect(questionSortSchema.safeParse("unanswered").success).toBe(true)
+    expect(questionSortSchema.safeParse("oldest").success).toBe(true)
 
+    expect(questionSortSchema.safeParse("unanswered").success).toBe(false)
     expect(questionSortSchema.safeParse("most_voted").success).toBe(false)
     expect(questionSortSchema.safeParse("popular").success).toBe(false)
     expect(questionSortSchema.safeParse("").success).toBe(false)
@@ -157,27 +158,50 @@ describe("acceptAnswerSchema", () => {
 })
 
 describe("listQuestionsQuerySchema", () => {
-  it("normalizes optional filters and defaults sort to newest", () => {
+  it("normalizes optional filters, unanswered flag, cursor, limit, and defaults sort to newest", () => {
     const empty = listQuestionsQuerySchema.safeParse({})
     expect(empty.success).toBe(true)
     if (empty.success) {
       expect(empty.data).toEqual({
         sort: "newest",
+        limit: 20,
       })
     }
 
-    const whitespace = listQuestionsQuerySchema.safeParse({
+    const populated = listQuestionsQuerySchema.safeParse({
+      universityId: " uni-1 ",
       courseId: "  ",
       departmentId: " dept-1 ",
-      sort: " unanswered ",
+      sort: " oldest ",
+      unanswered: "true",
+      cursor: "cur_1",
+      limit: "10",
     })
-    expect(whitespace.success).toBe(true)
-    if (whitespace.success) {
-      expect(whitespace.data).toEqual({
+    expect(populated.success).toBe(true)
+    if (populated.success) {
+      expect(populated.data).toEqual({
+        universityId: "uni-1",
         courseId: undefined,
         departmentId: "dept-1",
-        sort: "unanswered",
+        sort: "oldest",
+        unanswered: true,
+        cursor: "cur_1",
+        limit: 10,
       })
+    }
+
+    const blankLimit = listQuestionsQuerySchema.safeParse({ limit: "" })
+    expect(blankLimit.success).toBe(true)
+    if (blankLimit.success) {
+      expect(blankLimit.data.limit).toBe(20)
+    }
+
+    const deprecatedSort = listQuestionsQuerySchema.safeParse({
+      sort: "unanswered",
+    })
+    expect(deprecatedSort.success).toBe(false)
+    if (!deprecatedSort.success) {
+      expect(deprecatedSort.error.issues[0]?.message).toBe("Invalid sort")
     }
 
     const invalidSort = listQuestionsQuerySchema.safeParse({ sort: "popular" })
@@ -185,5 +209,12 @@ describe("listQuestionsQuerySchema", () => {
     if (!invalidSort.success) {
       expect(invalidSort.error.issues[0]?.message).toBe("Invalid sort")
     }
+
+    expect(listQuestionsQuerySchema.safeParse({ limit: "0" }).success).toBe(
+      false
+    )
+    expect(listQuestionsQuerySchema.safeParse({ limit: "51" }).success).toBe(
+      false
+    )
   })
 })

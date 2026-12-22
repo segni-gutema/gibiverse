@@ -1,6 +1,11 @@
 import { z } from "zod"
+import { DEFAULT_QUESTIONS_PAGE_SIZE } from "../types/pagination"
 import { QUESTION_SORT_OPTIONS } from "../types/qa"
-import { optionalQueryString } from "./common"
+import {
+  optionalBooleanQueryParam,
+  optionalLimitQueryParam,
+  optionalQueryString,
+} from "./common"
 
 export const questionSortSchema = z.enum(QUESTION_SORT_OPTIONS, {
   message: "Invalid sort",
@@ -11,9 +16,13 @@ export type QuestionSort = z.infer<typeof questionSortSchema>
  * Validated query parameters for listing questions.
  */
 export const listQuestionsQuerySchema = z.object({
-  courseId: optionalQueryString,
+  universityId: optionalQueryString,
   departmentId: optionalQueryString,
+  courseId: optionalQueryString,
   sort: optionalQueryString.pipe(questionSortSchema.default("newest")),
+  unanswered: optionalBooleanQueryParam,
+  cursor: optionalQueryString,
+  limit: optionalLimitQueryParam(DEFAULT_QUESTIONS_PAGE_SIZE),
 })
 export type ListQuestionsQuery = z.infer<typeof listQuestionsQuerySchema>
 

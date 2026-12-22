@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm"
-import type {
-  QuestionSort,
-  AskQuestionPayload,
-  PostAnswerPayload,
-  AcceptAnswerPayload,
+import { and, asc, desc, eq, gt, lt, or, sql, type SQL } from "drizzle-orm"
+import {
+  DEFAULT_QUESTIONS_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  type QuestionSort,
+  type AskQuestionPayload,
+  type PostAnswerPayload,
+  type AcceptAnswerPayload,
+  type KeysetPage,
 } from "@gibiverse/shared/types"
+import { decodeKeysetCursor, encodeKeysetCursor } from "@gibiverse/shared/utils"
 import { course } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
 import { question, answer } from "../../db/schema/question.js"
@@ -38,9 +42,13 @@ export type AcceptAnswerInput = {
 } & AcceptAnswerPayload
 
 export type ListFilters = {
-  courseId?: string
+  universityId?: string
   departmentId?: string
+  courseId?: string
   sort: QuestionSort
+  unanswered?: boolean
+  cursor?: string
+  limit?: number
 }
 
 export function createQa(deps: { db: Db }) {
@@ -92,20 +100,74 @@ export function createQa(deps: { db: Db }) {
     return ok(created)
   }
 
-  async function list(input: { filters: ListFilters }) {
+  async function list(input: { filters: ListFilters }): Promise<
+    QaResult<
+      KeysetPage<{
+        id: string
+        title: string
+        body: string
+        createdAt: Date
+        courseId: string
+        courseCode: string
+        courseName: string
+        studentId: string
+        studentName: string
+        answerCount: number
+      }>
+    >
+  > {
     const { filters } = input
+    const sort: QuestionSort = filters.sort ?? "newest"
+    const limit = Math.min(
+      Math.max(filters.limit ?? DEFAULT_QUESTIONS_PAGE_SIZE, 1),
+      MAX_PAGE_SIZE
+    )
+
     const filterClauses: SQL[] = []
+    if (filters.universityId) {
+      filterClauses.push(eq(course.universityId, filters.universityId))
+    }
     if (filters.courseId) {
       filterClauses.push(eq(question.courseId, filters.courseId))
     }
     if (filters.departmentId) {
       filterClauses.push(eq(course.departmentId, filters.departmentId))
     }
+    if (filters.unanswered === true) {
+      filterClauses.push(eq(question.answerCount, 0))
+    }
+
+    if (filters.cursor !== undefined) {
+      const decoded = decodeKeysetCursor(filters.cursor)
+      if (!decoded) {
+        return err("validation", "Invalid cursor")
+      }
+      const cursorDate = new Date(decoded.createdAt)
+      const cursorCondition =
+        sort === "oldest"
+          ? or(
+              gt(question.createdAt, cursorDate),
+              and(
+                eq(question.createdAt, cursorDate),
+                gt(question.id, decoded.id)
+              )
+            )
+          : or(
+              lt(question.createdAt, cursorDate),
+              and(
+                eq(question.createdAt, cursorDate),
+                lt(question.id, decoded.id)
+              )
+            )
+      if (cursorCondition) {
+        filterClauses.push(cursorCondition)
+      }
+    }
 
     const orderBy =
-      filters.sort === "unanswered"
-        ? [asc(question.answerCount), desc(question.createdAt)]
-        : [desc(question.createdAt)]
+      sort === "oldest"
+        ? [asc(question.createdAt), asc(question.id)]
+        : [desc(question.createdAt), desc(question.id)]
 
     const base = db
       .select({
@@ -127,9 +189,20 @@ export function createQa(deps: { db: Db }) {
     const filtered =
       filterClauses.length > 0 ? base.where(and(...filterClauses)) : base
 
-    const rows = await filtered.orderBy(...orderBy)
+    const rows = await filtered.orderBy(...orderBy).limit(limit + 1)
 
-    return ok(rows)
+    const hasMore = rows.length > limit
+    const items = hasMore ? rows.slice(0, limit) : rows
+    const lastItem = items[items.length - 1]
+    const nextCursor =
+      hasMore && lastItem
+        ? encodeKeysetCursor({
+            createdAt: lastItem.createdAt,
+            id: lastItem.id,
+          })
+        : null
+
+    return ok({ items, nextCursor, hasMore })
   }
 
   async function get(input: { questionId: string }) {

@@ -305,12 +305,15 @@ describe("validateFile", () => {
 })
 
 describe("listCourseMaterialsQuerySchema", () => {
-  it("validates queries with universityId, departmentId, and courseMaterialType", () => {
+  it("validates queries with uniform filters, sort, cursor, and bounded limit", () => {
     const valid = listCourseMaterialsQuerySchema.safeParse({
       courseMaterialType: "exam",
       universityId: "uni_1",
       departmentId: "dept_cs",
       courseId: "course_1",
+      sort: "oldest",
+      cursor: "abc123",
+      limit: "25",
     })
     expect(valid.success).toBe(true)
     if (valid.success) {
@@ -319,6 +322,9 @@ describe("listCourseMaterialsQuerySchema", () => {
         universityId: "uni_1",
         departmentId: "dept_cs",
         courseId: "course_1",
+        sort: "oldest",
+        cursor: "abc123",
+        limit: 25,
       })
     }
 
@@ -327,6 +333,9 @@ describe("listCourseMaterialsQuerySchema", () => {
       universityId: "",
       departmentId: "  ",
       courseId: "",
+      sort: "  ",
+      cursor: " ",
+      limit: "",
     })
     expect(blanks.success).toBe(true)
     if (blanks.success) {
@@ -335,6 +344,9 @@ describe("listCourseMaterialsQuerySchema", () => {
         universityId: undefined,
         departmentId: undefined,
         courseId: undefined,
+        sort: "newest",
+        cursor: undefined,
+        limit: 18,
       })
     }
 
@@ -342,6 +354,18 @@ describe("listCourseMaterialsQuerySchema", () => {
       listCourseMaterialsQuerySchema.safeParse({
         courseMaterialType: "invalid-type",
       }).success
+    ).toBe(false)
+    expect(
+      listCourseMaterialsQuerySchema.safeParse({ sort: "popular" }).success
+    ).toBe(false)
+    expect(
+      listCourseMaterialsQuerySchema.safeParse({ limit: "0" }).success
+    ).toBe(false)
+    expect(
+      listCourseMaterialsQuerySchema.safeParse({ limit: "51" }).success
+    ).toBe(false)
+    expect(
+      listCourseMaterialsQuerySchema.safeParse({ limit: "2.5" }).success
     ).toBe(false)
   })
 })

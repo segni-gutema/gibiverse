@@ -26,14 +26,24 @@ export function createCourseMaterialRoutes({
         validationErrorHandler("Invalid query")
       ),
       async (c) => {
-        const { courseMaterialType, universityId, departmentId, courseId } =
-          c.req.valid("query")
+        const {
+          courseMaterialType,
+          universityId,
+          departmentId,
+          courseId,
+          sort,
+          cursor,
+          limit,
+        } = c.req.valid("query")
 
         const result = await courseMaterials.list({
           courseMaterialType,
           universityId,
           departmentId,
           courseId,
+          sort,
+          cursor,
+          limit,
         })
 
         if (!result.ok) {

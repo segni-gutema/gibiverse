@@ -5,6 +5,7 @@ export type AcademicPeriod = string
 
 export * from "./qa"
 export * from "./search"
+export * from "./pagination"
 export * from "./course-material"
 export * from "./academic"
 

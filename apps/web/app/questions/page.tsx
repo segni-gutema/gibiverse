@@ -4,18 +4,30 @@ import { CatalogErrorState } from "@/components/catalog-error-state"
 import {
   getServerClient,
   readJsonArrayOrEmpty,
-  readJsonArrayStrict,
+  readKeysetPageStrict,
 } from "@/lib/server-api-client"
 import { QuestionCatalogClient } from "./question-catalog-client"
-import type { CatalogQuestion } from "./presentation"
-import type { Course, University } from "@gibiverse/shared/types"
+import { parseQuestionSearchParams, type CatalogQuestion } from "./presentation"
+import type { Course, KeysetPage, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
-export default async function QuestionsPage() {
+export default async function QuestionsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+} = {}) {
+  const initialFilters = parseQuestionSearchParams(
+    searchParams ? await searchParams : {}
+  )
+
   let universities: University[] = []
   let courses: Course[] = []
-  let questions: CatalogQuestion[] = []
+  let initialPage: KeysetPage<CatalogQuestion> = {
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+  }
   let questionsFailed: boolean
 
   try {
@@ -23,19 +35,29 @@ export default async function QuestionsPage() {
     const [univRes, courseRes, questionsRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
       client.api.courses.$get({ query: {} }).catch(() => null),
-      client.api.questions.$get({ query: {} }).catch(() => null),
+      client.api.questions
+        .$get({
+          query: {
+            universityId: initialFilters.universityId || undefined,
+            departmentId: initialFilters.departmentId || undefined,
+            courseId: initialFilters.courseId || undefined,
+            sort: initialFilters.sort,
+            unanswered: initialFilters.unanswered ? "true" : undefined,
+          },
+        })
+        .catch(() => null),
     ])
 
     const [parsedUniversities, parsedCourses, parsedQuestions] =
       await Promise.all([
         readJsonArrayOrEmpty<University>(univRes),
         readJsonArrayOrEmpty<Course>(courseRes),
-        readJsonArrayStrict<CatalogQuestion>(questionsRes),
+        readKeysetPageStrict<CatalogQuestion>(questionsRes),
       ])
 
     universities = parsedUniversities
     courses = parsedCourses
-    questions = parsedQuestions.data
+    initialPage = parsedQuestions.data
     questionsFailed = parsedQuestions.failed
   } catch {
     questionsFailed = true
@@ -71,7 +93,10 @@ export default async function QuestionsPage() {
         <QuestionCatalogClient
           universities={universities}
           courses={courses}
-          initialQuestions={questions}
+          initialQuestions={initialPage.items}
+          initialNextCursor={initialPage.nextCursor}
+          initialHasMore={initialPage.hasMore}
+          initialFilters={initialFilters}
         />
       )}
     </div>

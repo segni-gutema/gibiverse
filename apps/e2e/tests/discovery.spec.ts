@@ -101,4 +101,60 @@ test.describe("Course discovery and platform search", () => {
     ).toBeVisible()
     await expect(page.getByText(/most voted|upvote|downvote/i)).toHaveCount(0)
   })
+
+  test("Course Materials catalog syncs type and sort filters cleanly without cursor", async ({
+    page,
+  }) => {
+    await page.goto("/course-materials")
+
+    await expect(
+      page.getByRole("heading", { name: "Course Materials", exact: true })
+    ).toBeVisible()
+
+    await page.getByRole("button", { name: "Lecture Notes" }).click()
+    await expect(page).toHaveURL(/courseMaterialType=notes/)
+    await expect(page).not.toHaveURL(/cursor=/)
+
+    await page.getByRole("button", { name: "Oldest" }).click()
+    await expect(page).toHaveURL(/sort=oldest/)
+    await expect(page).not.toHaveURL(/cursor=/)
+
+    // Reload preserves filter and sort state from SSR searchParams
+    await page.reload()
+    await expect(
+      page.getByRole("button", { name: "Lecture Notes" })
+    ).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByRole("button", { name: "Oldest" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+  })
+
+  test("Questions catalog toggles Unanswered and Oldest with clean URL syncing", async ({
+    page,
+  }) => {
+    await page.goto("/questions")
+
+    await expect(
+      page.getByRole("heading", { name: "Course Q&A" })
+    ).toBeVisible()
+
+    await page.getByTestId("question-unanswered-toggle").click()
+    await expect(page).toHaveURL(/unanswered=true/)
+    await expect(page).not.toHaveURL(/cursor=/)
+
+    await page.getByRole("button", { name: "Oldest" }).click()
+    await expect(page).toHaveURL(/sort=oldest/)
+    await expect(page).not.toHaveURL(/cursor=/)
+
+    // Reload preserves filter and sort state from SSR searchParams
+    await page.reload()
+    await expect(
+      page.getByTestId("question-unanswered-toggle")
+    ).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByRole("button", { name: "Oldest" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+  })
 })

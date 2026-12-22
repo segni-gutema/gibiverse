@@ -9,3 +9,4 @@ export function formatAcademicPeriod(period: string): string {
 }
 
 export * from "./course-material"
+export * from "./pagination"

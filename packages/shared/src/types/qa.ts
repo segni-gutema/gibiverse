@@ -1,3 +1,5 @@
+import { CATALOG_SORT_OPTIONS } from "./pagination"
+
 /**
  * Summary view of a question as returned by the API list endpoint.
  * Contains only the fields needed for catalog/list rendering.
@@ -16,6 +18,6 @@ export type QuestionSummary = {
 }
 
 /**
- * Question sorting options supported by Gibiverse.
+ * Question sorting options supported by Gibiverse (ADR 0011).
  */
-export const QUESTION_SORT_OPTIONS = ["newest", "unanswered"] as const
+export const QUESTION_SORT_OPTIONS = CATALOG_SORT_OPTIONS

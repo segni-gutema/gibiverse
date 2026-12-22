@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto"
-import { and, desc, eq, type SQL } from "drizzle-orm"
-import type { CourseMaterialType } from "@gibiverse/shared/types"
+import { and, asc, desc, eq, gt, lt, or, type SQL } from "drizzle-orm"
+import {
+  DEFAULT_COURSE_MATERIALS_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  type CourseMaterialSort,
+  type CourseMaterialType,
+  type KeysetPage,
+} from "@gibiverse/shared/types"
+import { decodeKeysetCursor, encodeKeysetCursor } from "@gibiverse/shared/utils"
 import {
   academicPeriodSchema,
   courseMaterialTypeSchema,
@@ -55,6 +62,9 @@ export type ListFilters = {
   universityId?: string
   departmentId?: string
   courseId?: string
+  sort?: CourseMaterialSort
+  cursor?: string
+  limit?: number
 }
 
 export type PresignedUrlResult = {
@@ -268,13 +278,35 @@ export function createCourseMaterials(deps: {
     }
   }
 
-  async function list(filters: ListFilters = {}) {
+  async function list(filters: ListFilters = {}): Promise<
+    Result<
+      KeysetPage<{
+        id: string
+        title: string
+        courseMaterialType: string
+        academicPeriod: string
+        createdAt: Date
+        courseId: string
+        courseCode: string
+        courseName: string
+        universityId: string
+        universityName: string
+        departmentId: string
+      }>
+    >
+  > {
     if (
       filters.courseMaterialType &&
       !courseMaterialTypeSchema.safeParse(filters.courseMaterialType).success
     ) {
       return err("validation", "Invalid course material type")
     }
+
+    const sort: CourseMaterialSort = filters.sort ?? "newest"
+    const limit = Math.min(
+      Math.max(filters.limit ?? DEFAULT_COURSE_MATERIALS_PAGE_SIZE, 1),
+      MAX_PAGE_SIZE
+    )
 
     const conditions: SQL[] = []
     if (filters.courseMaterialType) {
@@ -291,6 +323,38 @@ export function createCourseMaterials(deps: {
     if (filters.courseId) {
       conditions.push(eq(courseMaterial.courseId, filters.courseId))
     }
+
+    if (filters.cursor !== undefined) {
+      const decoded = decodeKeysetCursor(filters.cursor)
+      if (!decoded) {
+        return err("validation", "Invalid cursor")
+      }
+      const cursorDate = new Date(decoded.createdAt)
+      const cursorCondition =
+        sort === "oldest"
+          ? or(
+              gt(courseMaterial.createdAt, cursorDate),
+              and(
+                eq(courseMaterial.createdAt, cursorDate),
+                gt(courseMaterial.id, decoded.id)
+              )
+            )
+          : or(
+              lt(courseMaterial.createdAt, cursorDate),
+              and(
+                eq(courseMaterial.createdAt, cursorDate),
+                lt(courseMaterial.id, decoded.id)
+              )
+            )
+      if (cursorCondition) {
+        conditions.push(cursorCondition)
+      }
+    }
+
+    const orderBy =
+      sort === "oldest"
+        ? [asc(courseMaterial.createdAt), asc(courseMaterial.id)]
+        : [desc(courseMaterial.createdAt), desc(courseMaterial.id)]
 
     const query = db
       .select({
@@ -309,14 +373,26 @@ export function createCourseMaterials(deps: {
       .from(courseMaterial)
       .innerJoin(course, eq(courseMaterial.courseId, course.id))
       .innerJoin(university, eq(course.universityId, university.id))
-      .orderBy(desc(courseMaterial.createdAt))
+      .orderBy(...orderBy)
+      .limit(limit + 1)
 
     const rows =
       conditions.length > 0
         ? await query.where(and(...conditions))
         : await query
 
-    return ok(rows)
+    const hasMore = rows.length > limit
+    const items = hasMore ? rows.slice(0, limit) : rows
+    const lastItem = items[items.length - 1]
+    const nextCursor =
+      hasMore && lastItem
+        ? encodeKeysetCursor({
+            createdAt: lastItem.createdAt,
+            id: lastItem.id,
+          })
+        : null
+
+    return ok({ items, nextCursor, hasMore })
   }
 
   async function get(courseMaterialId?: string): Promise<

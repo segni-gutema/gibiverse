@@ -167,7 +167,7 @@ describe("Q&A domain module integration", () => {
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    const row = result.data.find((item) => item.id === seededQ.id)
+    const row = result.data.items.find((item) => item.id === seededQ.id)
     expect(row).toBeDefined()
     expect("voteScore" in row!).toBe(false)
     expect("studentVote" in row!).toBe(false)

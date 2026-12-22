@@ -1,5 +1,6 @@
 import { cookies } from "next/headers"
 import { createServerClient, type Client } from "@gibiverse/api-client"
+import type { KeysetPage } from "@gibiverse/shared/types"
 
 export type JsonReadableResponse = {
   ok: boolean
@@ -70,5 +71,41 @@ export async function readJsonObjectStrict<T extends Record<string, unknown>>(
       : { data: null, failed: true }
   } catch {
     return { data: null, failed: true }
+  }
+}
+
+/**
+ * Parses a keyset-paginated SSR JSON response (`{ items, nextCursor, hasMore }`)
+ * and signals failure on non-OK HTTP responses or malformed envelopes.
+ */
+export async function readKeysetPageStrict<T>(
+  res: JsonReadableResponse | null | undefined
+): Promise<{ data: KeysetPage<T>; failed: boolean }> {
+  const empty: KeysetPage<T> = { items: [], nextCursor: null, hasMore: false }
+  if (!res?.ok) return { data: empty, failed: true }
+  try {
+    const data = await res.json()
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { data: empty, failed: true }
+    }
+    const candidate = data as Record<string, unknown>
+    if (
+      !Array.isArray(candidate.items) ||
+      typeof candidate.hasMore !== "boolean" ||
+      (candidate.nextCursor !== null &&
+        typeof candidate.nextCursor !== "string")
+    ) {
+      return { data: empty, failed: true }
+    }
+    return {
+      data: {
+        items: candidate.items as T[],
+        nextCursor: candidate.nextCursor,
+        hasMore: candidate.hasMore,
+      },
+      failed: false,
+    }
+  } catch {
+    return { data: empty, failed: true }
   }
 }

@@ -83,8 +83,12 @@ beforeEach(() => {
   mockUniversitiesGet.mockResolvedValue(jsonResponse(sampleUniversities))
   mockDepartmentsGet.mockResolvedValue(jsonResponse(sampleDepartments))
   mockCoursesGet.mockResolvedValue(jsonResponse(sampleCourses))
-  mockCourseMaterialsGet.mockResolvedValue(jsonResponse([]))
-  mockQuestionsGet.mockResolvedValue(jsonResponse([]))
+  mockCourseMaterialsGet.mockResolvedValue(
+    jsonResponse({ items: [], nextCursor: null, hasMore: false })
+  )
+  mockQuestionsGet.mockResolvedValue(
+    jsonResponse({ items: [], nextCursor: null, hasMore: false })
+  )
   mockSearchGet.mockResolvedValue(
     jsonResponse({
       query: "algorithms",
@@ -128,8 +132,10 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     ).not.toBeInTheDocument()
   })
 
-  test("CourseMaterialsPage renders empty state when API returns []", async () => {
-    mockCourseMaterialsGet.mockResolvedValue(jsonResponse([]))
+  test("CourseMaterialsPage renders empty state when API returns empty keyset page", async () => {
+    mockCourseMaterialsGet.mockResolvedValue(
+      jsonResponse({ items: [], nextCursor: null, hasMore: false })
+    )
 
     render(await CourseMaterialsPage())
 
@@ -169,8 +175,10 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     ).not.toBeInTheDocument()
   })
 
-  test("QuestionsPage renders empty state when API returns []", async () => {
-    mockQuestionsGet.mockResolvedValue(jsonResponse([]))
+  test("QuestionsPage renders empty state when API returns empty keyset page", async () => {
+    mockQuestionsGet.mockResolvedValue(
+      jsonResponse({ items: [], nextCursor: null, hasMore: false })
+    )
 
     render(await QuestionsPage())
 

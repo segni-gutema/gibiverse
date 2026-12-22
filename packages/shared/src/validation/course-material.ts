@@ -2,14 +2,20 @@ import { z } from "zod"
 import {
   COURSE_MATERIAL_ALLOWED_EXTENSIONS,
   COURSE_MATERIAL_MIME_BY_EXT,
+  COURSE_MATERIAL_SORT_OPTIONS,
   COURSE_MATERIAL_TYPES,
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
   ACADEMIC_PERIOD_REGEX,
   type CourseMaterialExtension,
 } from "../types/course-material"
+import { DEFAULT_COURSE_MATERIALS_PAGE_SIZE } from "../types/pagination"
 import { formatBytes } from "../utils/course-material"
-import { optionalQueryString } from "./common"
+import { optionalLimitQueryParam, optionalQueryString } from "./common"
+
+export const courseMaterialSortSchema = z.enum(COURSE_MATERIAL_SORT_OPTIONS, {
+  message: "Invalid sort",
+})
 
 export const courseMaterialTypeSchema = z.enum(COURSE_MATERIAL_TYPES, {
   message: "Invalid course material type",
@@ -134,6 +140,9 @@ export const listCourseMaterialsQuerySchema = z.object({
   universityId: optionalQueryString,
   departmentId: optionalQueryString,
   courseId: optionalQueryString,
+  sort: optionalQueryString.pipe(courseMaterialSortSchema.default("newest")),
+  cursor: optionalQueryString,
+  limit: optionalLimitQueryParam(DEFAULT_COURSE_MATERIALS_PAGE_SIZE),
 })
 
 export type ListCourseMaterialsQuery = z.infer<
