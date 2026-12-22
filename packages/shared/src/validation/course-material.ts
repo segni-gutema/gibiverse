@@ -1,11 +1,12 @@
 import { z } from "zod"
 import {
-  ALLOWED_EXTENSIONS,
-  ALLOWED_MIME_TYPES,
+  COURSE_MATERIAL_ALLOWED_EXTENSIONS,
+  COURSE_MATERIAL_MIME_BY_EXT,
   COURSE_MATERIAL_TYPES,
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
   ACADEMIC_PERIOD_REGEX,
+  type CourseMaterialExtension,
 } from "../types/course-material"
 import { formatBytes } from "../utils/course-material"
 import { optionalQueryString } from "./common"
@@ -44,6 +45,38 @@ export type FileLike = {
 export interface FileValidationResult {
   valid: boolean
   error?: string
+  normalizedMimeType?: string
+  extension?: CourseMaterialExtension
+}
+
+export function getCourseMaterialExtension(
+  fileName: string
+): CourseMaterialExtension | null {
+  const lower = fileName.trim().toLowerCase()
+  for (const ext of COURSE_MATERIAL_ALLOWED_EXTENSIONS) {
+    if (lower.endsWith(ext)) {
+      return ext
+    }
+  }
+  return null
+}
+
+export function normalizeCourseMaterialMimeType(
+  fileName: string,
+  mimeType: string
+): string | null {
+  const ext = getCourseMaterialExtension(fileName)
+  if (!ext) return null
+  const expectedMime = COURSE_MATERIAL_MIME_BY_EXT[ext]
+  const normalizedInput = mimeType.trim().toLowerCase()
+  if (
+    normalizedInput === "" ||
+    normalizedInput === "application/octet-stream" ||
+    normalizedInput === expectedMime
+  ) {
+    return expectedMime
+  }
+  return null
 }
 
 export function validateFile(file: FileLike): FileValidationResult {
@@ -62,23 +95,36 @@ export function validateFile(file: FileLike): FileValidationResult {
     }
   }
 
-  const name = file.name.toLowerCase()
-  const extension = "." + (name.split(".").pop() ?? "")
-  const isAllowedExt = ALLOWED_EXTENSIONS.some((ext: string) =>
-    name.endsWith(ext)
-  )
-  const isAllowedMime = (ALLOWED_MIME_TYPES as readonly string[]).includes(
-    file.type
-  )
+  const trimmedName = file.name.trim()
+  const lower = trimmedName.toLowerCase()
+  const lastDot = lower.lastIndexOf(".")
+  const rawExtension = lastDot >= 0 ? lower.slice(lastDot) : "unknown"
+  const ext = getCourseMaterialExtension(trimmedName)
 
-  if (!isAllowedExt && !isAllowedMime) {
+  if (!ext) {
     return {
       valid: false,
-      error: `Unsupported format (${extension || "unknown"}). Allowed formats: PDF, DOCX, PPTX, PNG, JPG, WebP.`,
+      error: `Unsupported format (${rawExtension || "unknown"}). Allowed formats: PDF, DOCX, PPTX.`,
     }
   }
 
-  return { valid: true }
+  const normalizedMimeType = normalizeCourseMaterialMimeType(
+    trimmedName,
+    file.type
+  )
+  if (!normalizedMimeType) {
+    const expectedMime = COURSE_MATERIAL_MIME_BY_EXT[ext]
+    return {
+      valid: false,
+      error: `File MIME type (${file.type}) does not match extension ${ext} (expected ${expectedMime}).`,
+    }
+  }
+
+  return {
+    valid: true,
+    extension: ext,
+    normalizedMimeType,
+  }
 }
 
 export const listCourseMaterialsQuerySchema = z.object({
@@ -94,34 +140,50 @@ export type ListCourseMaterialsQuery = z.infer<
   typeof listCourseMaterialsQuerySchema
 >
 
-export const uploadCourseMaterialSchema = z
+export const courseMaterialUploadIntentSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required"),
     courseId: z.string().trim().min(1, "Course is required"),
     courseMaterialType: courseMaterialTypeSchema,
     academicPeriod: academicPeriodSchema,
-    file: z.custom<File>(
-      (val) => typeof File !== "undefined" && val instanceof File,
-      "File is required"
-    ),
+    fileName: z.string().trim().min(1, "File name is required"),
+    mimeType: z.string().trim(),
+    fileSize: z
+      .number()
+      .int("File size must be a whole number of bytes")
+      .min(1, "File is empty (0 bytes).")
+      .max(
+        MAX_FILE_SIZE_BYTES,
+        `File size exceeds the maximum allowed limit of ${MAX_FILE_SIZE_MB} MB.`
+      ),
   })
   .superRefine((data, ctx) => {
-    if (data.file && typeof data.file.size === "number") {
-      const fileValidation = validateFile({
-        name: data.file.name,
-        size: data.file.size,
-        type: data.file.type,
+    const fileValidation = validateFile({
+      name: data.fileName,
+      size: data.fileSize,
+      type: data.mimeType,
+    })
+    if (!fileValidation.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: fileValidation.error ?? "Invalid file",
+        path: ["fileName"],
       })
-      if (!fileValidation.valid) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: fileValidation.error ?? "Invalid file",
-          path: ["file"],
-        })
-      }
     }
   })
 
-export type UploadCourseMaterialInput = z.infer<
-  typeof uploadCourseMaterialSchema
+export type CourseMaterialUploadIntentInput = z.infer<
+  typeof courseMaterialUploadIntentSchema
+>
+
+export const confirmCourseMaterialUploadSchema = z.object({
+  uploadToken: z.string().trim().min(1, "Upload token is required"),
+  title: z.string().trim().min(1, "Title is required"),
+  courseId: z.string().trim().min(1, "Course is required"),
+  courseMaterialType: courseMaterialTypeSchema,
+  academicPeriod: academicPeriodSchema,
+})
+
+export type ConfirmCourseMaterialUploadInput = z.infer<
+  typeof confirmCourseMaterialUploadSchema
 >

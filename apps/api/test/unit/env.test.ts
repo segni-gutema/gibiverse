@@ -276,4 +276,44 @@ describe("parseEnv", () => {
     expect(resendConfig.email.provider).toBe("resend")
     expect(resendConfig.email.resendApiKey).toBe("re_real_key")
   })
+
+  it("validates required S3_* env vars in production when STORAGE_PROVIDER=s3", () => {
+    const validProdBase = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example.com:5432/prod",
+      BETTER_AUTH_SECRET: "a-real-32-character-secret-value!",
+      BETTER_AUTH_URL: "https://app.example.com",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
+      GOOGLE_CLIENT_ID: "real-google-id",
+      GOOGLE_CLIENT_SECRET: "real-google-secret",
+      EMAIL_PROVIDER: "brevo",
+      EMAIL_FROM: "Gibiverse <no-reply@example.com>",
+      BREVO_API_KEY: "xkeysib-real-key",
+      STORAGE_PROVIDER: "s3",
+    }
+
+    expect(() => parseEnv(validProdBase)).toThrow(/S3_ENDPOINT/)
+
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+        S3_BUCKET: "gibiverse-private",
+        S3_REGION: "us-west-004",
+        S3_ACCESS_KEY_ID: "key-id",
+      })
+    ).toThrow(/S3_SECRET_ACCESS_KEY/)
+
+    const fullS3 = parseEnv({
+      ...validProdBase,
+      S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+      S3_BUCKET: "gibiverse-private",
+      S3_REGION: "us-west-004",
+      S3_ACCESS_KEY_ID: "key-id",
+      S3_SECRET_ACCESS_KEY: "secret-key",
+    })
+    expect(fullS3.storage.provider).toBe("s3")
+    expect(fullS3.storage.s3.bucket).toBe("gibiverse-private")
+    expect(fullS3.storage.s3.region).toBe("us-west-004")
+  })
 })

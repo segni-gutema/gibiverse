@@ -1,8 +1,9 @@
-import { Hono, type Context } from "hono"
+import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import {
+  confirmCourseMaterialUploadSchema,
+  courseMaterialUploadIntentSchema,
   listCourseMaterialsQuerySchema,
-  uploadCourseMaterialSchema,
 } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
 import { validationErrorHandler } from "../lib/validation.js"
@@ -11,35 +12,6 @@ import type { createCourseMaterials } from "../modules/course-materials/index.js
 
 type CourseMaterialsDeps = {
   courseMaterials: ReturnType<typeof createCourseMaterials>
-}
-
-function contentDisposition(
-  disposition: "inline" | "attachment",
-  fileName: string
-): string {
-  const escaped = fileName.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-  return `${disposition}; filename="${escaped}"`
-}
-
-async function streamCourseMaterialFile(
-  c: Context,
-  courseMaterialsModule: ReturnType<typeof createCourseMaterials>,
-  disposition: "inline" | "attachment"
-) {
-  const id = c.req.param("id")
-  const result = await courseMaterialsModule.stream(id)
-
-  if (!result.ok) {
-    return c.json({ error: result.error.message }, statusFor(result.error))
-  }
-
-  c.header("Content-Type", result.data.contentType)
-  c.header(
-    "Content-Disposition",
-    contentDisposition(disposition, result.data.fileName)
-  )
-  c.header("Content-Length", String(result.data.size))
-  return c.body(result.data.stream)
 }
 
 export function createCourseMaterialRoutes({
@@ -74,12 +46,62 @@ export function createCourseMaterialRoutes({
         return c.json(result.data)
       }
     )
-    .get("/:id/download", async (c) =>
-      streamCourseMaterialFile(c, courseMaterials, "attachment")
+    .post(
+      "/upload-intent",
+      requireAuth,
+      zValidator(
+        "json",
+        courseMaterialUploadIntentSchema,
+        validationErrorHandler("Invalid upload intent")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        if (!user) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const input = c.req.valid("json")
+        const result = await courseMaterials.createUploadIntent({
+          student: { id: user.id, name: user.name },
+          title: input.title,
+          courseId: input.courseId,
+          courseMaterialType: input.courseMaterialType,
+          academicPeriod: input.academicPeriod,
+          fileName: input.fileName,
+          mimeType: input.mimeType,
+          fileSize: input.fileSize,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data, 200)
+      }
     )
-    .get("/:id/preview", async (c) =>
-      streamCourseMaterialFile(c, courseMaterials, "inline")
-    )
+    .get("/:id/preview-url", async (c) => {
+      const id = c.req.param("id")
+      const result = await courseMaterials.getPreviewUrl(id)
+
+      if (!result.ok) {
+        return c.json({ error: result.error.message }, statusFor(result.error))
+      }
+
+      return c.json(result.data, 200)
+    })
+    .get("/:id/download", async (c) => {
+      const id = c.req.param("id")
+      const result = await courseMaterials.getDownloadUrl(id)
+
+      if (!result.ok) {
+        return c.json({ error: result.error.message }, statusFor(result.error))
+      }
+
+      return c.redirect(result.data.url, 302)
+    })
     .get("/:id", async (c) => {
       const id = c.req.param("id")
       const result = await courseMaterials.get(id)
@@ -94,9 +116,9 @@ export function createCourseMaterialRoutes({
       "/",
       requireAuth,
       zValidator(
-        "form",
-        uploadCourseMaterialSchema,
-        validationErrorHandler("Invalid upload")
+        "json",
+        confirmCourseMaterialUploadSchema,
+        validationErrorHandler("Invalid upload confirmation")
       ),
       async (c) => {
         const user = c.get("user")
@@ -104,18 +126,14 @@ export function createCourseMaterialRoutes({
           return c.json({ error: "Unauthorized" }, 401)
         }
 
-        const { title, courseId, courseMaterialType, academicPeriod, file } =
-          c.req.valid("form")
-
-        const data = Buffer.from(await file.arrayBuffer())
-
-        const result = await courseMaterials.upload({
+        const input = c.req.valid("json")
+        const result = await courseMaterials.confirmUpload({
           student: { id: user.id, name: user.name },
-          title,
-          courseId,
-          courseMaterialType,
-          academicPeriod,
-          file: { name: file.name, size: file.size, type: file.type, data },
+          uploadToken: input.uploadToken,
+          title: input.title,
+          courseId: input.courseId,
+          courseMaterialType: input.courseMaterialType,
+          academicPeriod: input.academicPeriod,
         })
 
         if (!result.ok) {

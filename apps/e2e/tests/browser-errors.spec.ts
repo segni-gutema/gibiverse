@@ -1,5 +1,5 @@
 import crypto from "node:crypto"
-import { SAMPLE_PNG_BUFFER, selectSeededCourse } from "../support/content.js"
+import { SAMPLE_PDF_BUFFER, selectSeededCourse } from "../support/content.js"
 import { expect, test } from "../support/fixtures.js"
 import { signInStudentViaUi } from "../support/student.js"
 
@@ -16,7 +16,7 @@ test.describe("Browser error and network failure journeys", () => {
     seedStudent,
   }) => {
     const uniqueId = crypto.randomUUID().slice(0, 8)
-    const fileName = `retry-material-${uniqueId}.png`
+    const fileName = `retry-material-${uniqueId}.pdf`
     const materialTitle = `E2E Retry Material ${uniqueId}`
 
     const student = await seedStudent()
@@ -26,14 +26,14 @@ test.describe("Browser error and network failure journeys", () => {
     const dialog = page.getByRole("dialog")
     await dialog.locator('input[type="file"]').setInputFiles({
       name: fileName,
-      mimeType: "image/png",
-      buffer: SAMPLE_PNG_BUFFER,
+      mimeType: "application/pdf",
+      buffer: SAMPLE_PDF_BUFFER,
     })
     await dialog.getByRole("button", { name: "Continue" }).click()
     await dialog.getByLabel("Title").fill(materialTitle)
     await selectSeededCourse(page)
 
-    const uploadRoute = "**/api/course-materials"
+    const uploadRoute = "**/api/course-materials/upload-intent"
     await page.route(uploadRoute, async (route) => {
       if (route.request().method() === "POST") {
         await route.abort("failed")

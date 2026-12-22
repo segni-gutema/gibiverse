@@ -32,19 +32,34 @@ test("rejects files larger than 50 MB", () => {
   expect(result.error ?? "").toMatch(/50\s*MB/i)
 })
 
-test("rejects unsupported extensions and MIME types", () => {
-  const result = validateFile(
+test("rejects unsupported extensions, images, and mismatched MIME types", () => {
+  const exe = validateFile(
     makeFile({
       name: "malware.exe",
       type: "application/x-msdownload",
       size: 100,
     })
   )
-  expect(result.valid).toBe(false)
-  expect(result.error ?? "").toMatch(/unsupported/i)
+  expect(exe.valid).toBe(false)
+  expect(exe.error ?? "").toMatch(/unsupported/i)
+
+  for (const img of [
+    { name: "diagram.png", type: "image/png" },
+    { name: "photo.jpg", type: "image/jpeg" },
+    { name: "photo.jpeg", type: "image/jpeg" },
+    { name: "shot.webp", type: "image/webp" },
+  ]) {
+    const res = validateFile(makeFile({ ...img, size: 1024 }))
+    expect(res.valid, `expected ${img.name} to be rejected`).toBe(false)
+  }
+
+  const mismatch = validateFile(
+    makeFile({ name: "fake.pdf", type: "image/png", size: 100 })
+  )
+  expect(mismatch.valid).toBe(false)
 })
 
-test("accepts allowed formats within size limits", () => {
+test("accepts allowed Course Material formats within size limits", () => {
   const cases = [
     { name: "exam.pdf", type: "application/pdf" },
     {
@@ -55,10 +70,7 @@ test("accepts allowed formats within size limits", () => {
       name: "deck.pptx",
       type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     },
-    { name: "diagram.png", type: "image/png" },
-    { name: "photo.jpg", type: "image/jpeg" },
-    { name: "photo.jpeg", type: "image/jpeg" },
-    { name: "shot.webp", type: "image/webp" },
+    { name: "notes.pdf", type: "application/octet-stream" },
   ] as const
 
   for (const fileCase of cases) {
@@ -82,12 +94,6 @@ test("resolves formatLabel and previewType for supported files", () => {
   )
   expect(docxRes.previewType).toBe("docx")
   expect(docxRes.formatLabel).toBe("Word Document")
-
-  const imgRes = validateFile(
-    makeFile({ name: "graph.png", type: "image/png" })
-  )
-  expect(imgRes.previewType).toBe("image")
-  expect(imgRes.formatLabel).toBe("Image")
 
   const pptxRes = validateFile(
     makeFile({

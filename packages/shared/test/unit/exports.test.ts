@@ -18,8 +18,9 @@ describe("@gibiverse/shared subpath exports", () => {
     ).toBeUndefined()
     expect(typesModule.MAX_FILE_SIZE_MB).toBe(50)
     expect(typesModule.MAX_FILE_SIZE_BYTES).toBe(50 * 1024 * 1024)
-    expect(typesModule.ALLOWED_EXTENSIONS).toBeDefined()
-    expect(typesModule.ALLOWED_MIME_TYPES).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_ALLOWED_EXTENSIONS).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_MIME_BY_EXT).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_ACCEPT).toBe(".pdf,.docx,.pptx")
   })
 
   it("resolves ./validation and provides validation schemas", async () => {
@@ -33,7 +34,8 @@ describe("@gibiverse/shared subpath exports", () => {
     expect(validationModule.acceptAnswerSchema).toBeDefined()
     expect(validationModule.courseMaterialTypeSchema).toBeDefined()
     expect(validationModule.listCourseMaterialsQuerySchema).toBeDefined()
-    expect(validationModule.uploadCourseMaterialSchema).toBeDefined()
+    expect(validationModule.courseMaterialUploadIntentSchema).toBeDefined()
+    expect(validationModule.confirmCourseMaterialUploadSchema).toBeDefined()
     expect(validationModule.departmentQuerySchema).toBeDefined()
     expect(validationModule.courseQuerySchema).toBeDefined()
     expect(validationModule.listQuestionsQuerySchema).toBeDefined()

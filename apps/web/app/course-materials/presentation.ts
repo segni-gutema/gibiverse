@@ -7,9 +7,12 @@ import {
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
 import type {
+  CourseMaterialPreviewType,
   CourseMaterialSummary,
   CourseMaterialType,
 } from "@gibiverse/shared/types"
+
+export type { CourseMaterialPreviewType }
 
 export { formatAcademicPeriod, formatRelativeUploadDate }
 
@@ -80,9 +83,6 @@ export type CourseMaterialDetail = InferResponseType<
   200
 >
 
-export type CourseMaterialPreviewType =
-  "pdf" | "docx" | "image" | "download-only"
-
 export const UPLOAD_COURSE_MATERIAL_PATH = "/course-materials/upload"
 
 export function getUploadSignInHref(
@@ -110,12 +110,6 @@ export function resolvePreviewType(
   ) {
     return "docx"
   }
-  if (
-    [".png", ".jpg", ".jpeg", ".webp"].includes(extension) ||
-    mimeType.startsWith("image/")
-  ) {
-    return "image"
-  }
   return "download-only"
 }
 
@@ -127,7 +121,6 @@ export function resolveFormatLabel(
   const extension = "." + (name.split(".").pop() ?? "")
   if (previewType === "pdf") return "PDF Document"
   if (previewType === "docx") return "Word Document"
-  if (previewType === "image") return "Image"
   if (extension === ".pptx") return "PowerPoint Presentation (Download-only)"
   return "Document"
 }

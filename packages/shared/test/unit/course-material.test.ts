@@ -3,8 +3,10 @@ import {
   COURSE_MATERIAL_TYPES,
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
-  ALLOWED_EXTENSIONS,
-  ALLOWED_MIME_TYPES,
+  COURSE_MATERIAL_ALLOWED_EXTENSIONS,
+  COURSE_MATERIAL_ALLOWED_MIME_TYPES,
+  COURSE_MATERIAL_MIME_BY_EXT,
+  COURSE_MATERIAL_ACCEPT,
   courseMaterialTypePillLabels,
   courseMaterialTypeOptions,
   academicPeriodOptions,
@@ -16,7 +18,9 @@ import {
   validateFile,
   academicPeriodSchema,
   listCourseMaterialsQuerySchema,
-  uploadCourseMaterialSchema,
+  courseMaterialUploadIntentSchema,
+  confirmCourseMaterialUploadSchema,
+  normalizeCourseMaterialMimeType,
 } from "../../src/validation/course-material.js"
 
 describe("Course Material types and constants", () => {
@@ -44,17 +48,21 @@ describe("Course Material types and constants", () => {
   it("defines expected file size, extension, and MIME constants", () => {
     expect(MAX_FILE_SIZE_MB).toBe(50)
     expect(MAX_FILE_SIZE_BYTES).toBe(50 * 1024 * 1024)
-    expect(ALLOWED_EXTENSIONS).toContain(".pdf")
-    expect(ALLOWED_EXTENSIONS).toContain(".docx")
-    expect(ALLOWED_EXTENSIONS).toContain(".pptx")
-    expect(ALLOWED_EXTENSIONS).toContain(".png")
-    expect(ALLOWED_EXTENSIONS).toContain(".jpg")
-    expect(ALLOWED_EXTENSIONS).toContain(".jpeg")
-    expect(ALLOWED_EXTENSIONS).toContain(".webp")
-    expect(ALLOWED_MIME_TYPES).toContain("application/pdf")
-    expect(ALLOWED_MIME_TYPES).toContain(
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    )
+    expect(COURSE_MATERIAL_ALLOWED_EXTENSIONS).toEqual([
+      ".pdf",
+      ".docx",
+      ".pptx",
+    ])
+    expect(COURSE_MATERIAL_ALLOWED_EXTENSIONS).not.toContain(".png")
+    expect(COURSE_MATERIAL_ALLOWED_EXTENSIONS).not.toContain(".jpg")
+    expect(COURSE_MATERIAL_ALLOWED_EXTENSIONS).not.toContain(".jpeg")
+    expect(COURSE_MATERIAL_ALLOWED_EXTENSIONS).not.toContain(".webp")
+    expect(COURSE_MATERIAL_ACCEPT).toBe(".pdf,.docx,.pptx")
+    expect(COURSE_MATERIAL_ALLOWED_MIME_TYPES).toEqual([
+      COURSE_MATERIAL_MIME_BY_EXT[".pdf"],
+      COURSE_MATERIAL_MIME_BY_EXT[".docx"],
+      COURSE_MATERIAL_MIME_BY_EXT[".pptx"],
+    ])
   })
 
   it("defines course material options and pill labels", () => {
@@ -193,26 +201,76 @@ describe("validateFile", () => {
     )
   })
 
-  it("enforces allowed extensions and MIME types", () => {
-    for (const ext of ALLOWED_EXTENSIONS) {
-      expect(
-        validateFile({
-          name: `material${ext}`,
-          size: 1024,
-          type: "",
-        }).valid
-      ).toBe(true)
+  it("enforces strict extension-to-MIME pairing and rejects images", () => {
+    for (const ext of COURSE_MATERIAL_ALLOWED_EXTENSIONS) {
+      const emptyMime = validateFile({
+        name: `material${ext}`,
+        size: 1024,
+        type: "",
+      })
+      expect(emptyMime.valid).toBe(true)
+      expect(emptyMime.normalizedMimeType).toBe(
+        COURSE_MATERIAL_MIME_BY_EXT[ext]
+      )
+
+      const octetMime = validateFile({
+        name: `material${ext}`,
+        size: 1024,
+        type: "application/octet-stream",
+      })
+      expect(octetMime.valid).toBe(true)
+      expect(octetMime.normalizedMimeType).toBe(
+        COURSE_MATERIAL_MIME_BY_EXT[ext]
+      )
+
+      const exactMime = validateFile({
+        name: `material${ext}`,
+        size: 1024,
+        type: COURSE_MATERIAL_MIME_BY_EXT[ext],
+      })
+      expect(exactMime.valid).toBe(true)
     }
 
-    for (const mime of ALLOWED_MIME_TYPES) {
+    // Rejects mismatched extension and MIME
+    expect(
+      validateFile({
+        name: "spoofed.pdf",
+        size: 1024,
+        type: "image/png",
+      }).valid
+    ).toBe(false)
+    expect(
+      validateFile({
+        name: "spoofed.docx",
+        size: 1024,
+        type: "application/pdf",
+      }).valid
+    ).toBe(false)
+
+    // Rejects extensionless file even with allowlisted MIME
+    expect(
+      validateFile({
+        name: "material-without-ext",
+        size: 1024,
+        type: "application/pdf",
+      }).valid
+    ).toBe(false)
+
+    // Rejects image Course Materials
+    for (const imgExt of [".png", ".jpg", ".jpeg", ".webp"]) {
       expect(
         validateFile({
-          name: "material-without-ext",
+          name: `diagram${imgExt}`,
           size: 1024,
-          type: mime,
+          type: imgExt === ".png" ? "image/png" : "image/jpeg",
         }).valid
-      ).toBe(true)
+      ).toBe(false)
     }
+
+    expect(
+      normalizeCourseMaterialMimeType("EXAM.PDF", "application/octet-stream")
+    ).toBe("application/pdf")
+    expect(normalizeCourseMaterialMimeType("notes.pdf", "image/png")).toBeNull()
 
     const uppercaseExt = validateFile({
       name: "EXAM_FINAL.PDF",
@@ -288,87 +346,83 @@ describe("listCourseMaterialsQuerySchema", () => {
   })
 })
 
-describe("uploadCourseMaterialSchema", () => {
-  it("requires academicPeriod, non-empty title/courseId, and file", () => {
-    const missingFile = uploadCourseMaterialSchema.safeParse({
-      title: "Midterm Exam 2024",
-      courseId: "course_1",
-      courseMaterialType: "exam",
-      academicPeriod: "2024/2025 semester 1",
-    })
-    expect(missingFile.success).toBe(false)
-    if (!missingFile.success) {
-      expect(missingFile.error.issues[0]?.path[0]).toBe("file")
-    }
-
-    const invalidPeriod = uploadCourseMaterialSchema.safeParse({
-      title: "Midterm Exam 2024",
-      courseId: "course_1",
-      courseMaterialType: "exam",
-      academicPeriod: "invalid-period",
-    })
-    expect(invalidPeriod.success).toBe(false)
-    if (!invalidPeriod.success) {
-      expect(
-        invalidPeriod.error.issues.some((i) => i.path[0] === "academicPeriod")
-      ).toBe(true)
-    }
-
-    const whitespaceTitle = uploadCourseMaterialSchema.safeParse({
-      title: "   ",
-      courseId: "   ",
-      courseMaterialType: "notes",
-      academicPeriod: "2025/2026 semester 2",
-    })
-    expect(whitespaceTitle.success).toBe(false)
-    if (!whitespaceTitle.success) {
-      const paths = whitespaceTitle.error.issues.map((i) => i.path[0])
-      expect(paths).toContain("title")
-      expect(paths).toContain("courseId")
-    }
-  })
-
-  it("accepts a valid File instance with special characters in title", () => {
-    const file = new File(["pdf-bytes"], "notes.pdf", {
-      type: "application/pdf",
-    })
-    const result = uploadCourseMaterialSchema.safeParse({
-      title: "  Data Structures — Trees & Graphs (Week 4) #notes  ",
+describe("courseMaterialUploadIntentSchema and confirmCourseMaterialUploadSchema", () => {
+  it("validates upload intent payload and rejects mismatched/image/empty/oversized files", () => {
+    const valid = courseMaterialUploadIntentSchema.safeParse({
+      title: "  Midterm Exam 2026  ",
       courseId: "  course_1  ",
-      courseMaterialType: "notes",
-      academicPeriod: "2025/2026 semester 2",
-      file,
+      courseMaterialType: "exam",
+      academicPeriod: "2025/2026 semester 1",
+      fileName: "midterm.pdf",
+      mimeType: "application/pdf",
+      fileSize: 1024,
     })
-    expect(result.success).toBe(true)
-    if (result.success) {
-      expect(result.data.title).toBe(
-        "Data Structures — Trees & Graphs (Week 4) #notes"
-      )
-      expect(result.data.courseId).toBe("course_1")
-    }
-  })
+    expect(valid.success).toBe(true)
 
-  it("rejects empty or unsupported File instances", () => {
-    const emptyFile = new File([], "empty.pdf", { type: "application/pdf" })
-    const emptyResult = uploadCourseMaterialSchema.safeParse({
-      title: "Empty PDF",
+    const imageReject = courseMaterialUploadIntentSchema.safeParse({
+      title: "Image",
       courseId: "course_1",
       courseMaterialType: "notes",
       academicPeriod: "2025/2026 semester 1",
-      file: emptyFile,
+      fileName: "photo.png",
+      mimeType: "image/png",
+      fileSize: 1024,
     })
-    expect(emptyResult.success).toBe(false)
+    expect(imageReject.success).toBe(false)
 
-    const badFile = new File(["data"], "script.sh", {
-      type: "application/x-sh",
-    })
-    const badResult = uploadCourseMaterialSchema.safeParse({
-      title: "Bad File",
+    const mismatchReject = courseMaterialUploadIntentSchema.safeParse({
+      title: "Mismatch",
       courseId: "course_1",
-      courseMaterialType: "other",
-      academicPeriod: "2025/2026 summer",
-      file: badFile,
+      courseMaterialType: "notes",
+      academicPeriod: "2025/2026 semester 1",
+      fileName: "notes.pdf",
+      mimeType: "image/png",
+      fileSize: 1024,
     })
-    expect(badResult.success).toBe(false)
+    expect(mismatchReject.success).toBe(false)
+
+    const emptyReject = courseMaterialUploadIntentSchema.safeParse({
+      title: "Empty",
+      courseId: "course_1",
+      courseMaterialType: "notes",
+      academicPeriod: "2025/2026 semester 1",
+      fileName: "empty.pdf",
+      mimeType: "application/pdf",
+      fileSize: 0,
+    })
+    expect(emptyReject.success).toBe(false)
+
+    const oversizedReject = courseMaterialUploadIntentSchema.safeParse({
+      title: "Big",
+      courseId: "course_1",
+      courseMaterialType: "notes",
+      academicPeriod: "2025/2026 semester 1",
+      fileName: "big.pdf",
+      mimeType: "application/pdf",
+      fileSize: MAX_FILE_SIZE_BYTES + 1,
+    })
+    expect(oversizedReject.success).toBe(false)
+  })
+
+  it("validates confirm upload payload", () => {
+    expect(
+      confirmCourseMaterialUploadSchema.safeParse({
+        uploadToken: "token.sig",
+        title: "Midterm Exam 2026",
+        courseId: "course_1",
+        courseMaterialType: "exam",
+        academicPeriod: "2025/2026 semester 1",
+      }).success
+    ).toBe(true)
+
+    expect(
+      confirmCourseMaterialUploadSchema.safeParse({
+        uploadToken: "   ",
+        title: "Midterm Exam 2026",
+        courseId: "course_1",
+        courseMaterialType: "exam",
+        academicPeriod: "2025/2026 semester 1",
+      }).success
+    ).toBe(false)
   })
 })

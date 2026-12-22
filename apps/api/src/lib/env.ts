@@ -41,6 +41,11 @@ const rawEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   STORAGE_PROVIDER: z.enum(["local", "s3"]).optional().default("local"),
   STORAGE_LOCAL_PATH: z.string().min(1).optional().default("./uploads"),
+  S3_ENDPOINT: z.string().min(1).optional(),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   EMAIL_PROVIDER: emailProviderSchema.optional(),
   EMAIL_FROM: z.string().min(1).optional(),
   BREVO_API_KEY: z.string().min(1).optional(),
@@ -73,6 +78,13 @@ export type ApiEnv = {
   storage: {
     provider: "local" | "s3"
     localPath: string
+    s3: {
+      endpoint: string | undefined
+      bucket: string | undefined
+      region: string | undefined
+      accessKeyId: string | undefined
+      secretAccessKey: string | undefined
+    }
   }
   email: {
     provider: EmailProviderName
@@ -152,6 +164,11 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     GOOGLE_CLIENT_SECRET: emptyToUndefined(source.GOOGLE_CLIENT_SECRET),
     STORAGE_PROVIDER: emptyToUndefined(source.STORAGE_PROVIDER),
     STORAGE_LOCAL_PATH: emptyToUndefined(source.STORAGE_LOCAL_PATH),
+    S3_ENDPOINT: emptyToUndefined(source.S3_ENDPOINT),
+    S3_BUCKET: emptyToUndefined(source.S3_BUCKET),
+    S3_REGION: emptyToUndefined(source.S3_REGION),
+    S3_ACCESS_KEY_ID: emptyToUndefined(source.S3_ACCESS_KEY_ID),
+    S3_SECRET_ACCESS_KEY: emptyToUndefined(source.S3_SECRET_ACCESS_KEY),
     EMAIL_PROVIDER: emptyToUndefined(source.EMAIL_PROVIDER),
     EMAIL_FROM: emptyToUndefined(source.EMAIL_FROM),
     BREVO_API_KEY: emptyToUndefined(source.BREVO_API_KEY),
@@ -220,6 +237,20 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
       ? trustedOrigins
       : DEFAULT_TRUSTED_ORIGINS
 
+  if (isProduction && parsed.STORAGE_PROVIDER === "s3") {
+    const missing: string[] = []
+    if (!parsed.S3_ENDPOINT) missing.push("S3_ENDPOINT")
+    if (!parsed.S3_BUCKET) missing.push("S3_BUCKET")
+    if (!parsed.S3_REGION) missing.push("S3_REGION")
+    if (!parsed.S3_ACCESS_KEY_ID) missing.push("S3_ACCESS_KEY_ID")
+    if (!parsed.S3_SECRET_ACCESS_KEY) missing.push("S3_SECRET_ACCESS_KEY")
+    if (missing.length > 0) {
+      throw new Error(
+        `${missing.join(", ")} must be set when STORAGE_PROVIDER=s3 in production`
+      )
+    }
+  }
+
   const emailProvider: EmailProviderName =
     parsed.EMAIL_PROVIDER ?? (isProduction ? "brevo" : "console")
 
@@ -282,6 +313,13 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     storage: {
       provider: parsed.STORAGE_PROVIDER,
       localPath: parsed.STORAGE_LOCAL_PATH,
+      s3: {
+        endpoint: parsed.S3_ENDPOINT,
+        bucket: parsed.S3_BUCKET,
+        region: parsed.S3_REGION,
+        accessKeyId: parsed.S3_ACCESS_KEY_ID,
+        secretAccessKey: parsed.S3_SECRET_ACCESS_KEY,
+      },
     },
     email: {
       provider: emailProvider,

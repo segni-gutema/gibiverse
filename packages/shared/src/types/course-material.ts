@@ -31,24 +31,36 @@ export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 export const MIN_ACADEMIC_YEAR = 2000
 export const MAX_ACADEMIC_YEAR = 2100
 
-export const ALLOWED_EXTENSIONS = [
+export const COURSE_MATERIAL_ALLOWED_EXTENSIONS = [
   ".pdf",
   ".docx",
   ".pptx",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
 ] as const
 
-export const ALLOWED_MIME_TYPES = [
-  "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "image/png",
-  "image/jpeg",
-  "image/webp",
+export type CourseMaterialExtension =
+  (typeof COURSE_MATERIAL_ALLOWED_EXTENSIONS)[number]
+
+export const COURSE_MATERIAL_MIME_BY_EXT: Record<
+  CourseMaterialExtension,
+  string
+> = {
+  ".pdf": "application/pdf",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+export const COURSE_MATERIAL_ALLOWED_MIME_TYPES = [
+  COURSE_MATERIAL_MIME_BY_EXT[".pdf"],
+  COURSE_MATERIAL_MIME_BY_EXT[".docx"],
+  COURSE_MATERIAL_MIME_BY_EXT[".pptx"],
 ] as const
+
+export const COURSE_MATERIAL_ACCEPT =
+  COURSE_MATERIAL_ALLOWED_EXTENSIONS.join(",")
+
+export type CourseMaterialPreviewType = "pdf" | "docx" | "download-only"
 
 /**
  * UI Pill labels for CourseMaterialType.

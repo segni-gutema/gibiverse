@@ -1,7 +1,7 @@
 import crypto from "node:crypto"
 import fs from "node:fs/promises"
 import {
-  SAMPLE_PNG_BUFFER,
+  SAMPLE_PDF_BUFFER,
   SEEDED_UNIVERSITY_NAME,
   selectSeededCourse,
 } from "../support/content.js"
@@ -16,12 +16,12 @@ test.describe("Course Material upload, preview, and download journey", () => {
     )
   })
 
-  test("Student can upload an allowlisted Course Material, preview it inline, and download the attachment", async ({
+  test("Student can upload a PDF Course Material via presigned flow, preview it, and download via 302 redirect", async ({
     page,
     seedStudent,
   }) => {
     const uniqueId = crypto.randomUUID().slice(0, 8)
-    const fileName = `cs201-notes-${uniqueId}.png`
+    const fileName = `cs201-notes-${uniqueId}.pdf`
     const materialTitle = `E2E Course Material ${uniqueId}`
 
     const student = await seedStudent()
@@ -32,11 +32,11 @@ test.describe("Course Material upload, preview, and download journey", () => {
     const dialog = page.getByRole("dialog")
     await expect(dialog).toBeVisible()
 
-    // Step 1: attach an allowlisted PNG Course Material
+    // Step 1: attach an allowlisted PDF Course Material
     await dialog.locator('input[type="file"]').setInputFiles({
       name: fileName,
-      mimeType: "image/png",
-      buffer: SAMPLE_PNG_BUFFER,
+      mimeType: "application/pdf",
+      buffer: SAMPLE_PDF_BUFFER,
     })
 
     await expect(dialog.getByText(fileName)).toBeVisible()
@@ -59,22 +59,12 @@ test.describe("Course Material upload, preview, and download journey", () => {
     await expect(page.getByText(/CS201/)).toBeVisible()
     await expect(page.getByText(`Uploaded by ${student.name}`)).toBeVisible()
 
-    // Inline image preview loads cleanly
-    const previewContainer = page.getByTestId("preview-image")
+    // Inline PDF preview loads cleanly via preview-url
+    const previewContainer = page.getByTestId("preview-pdf")
     await expect(previewContainer).toBeVisible()
-    const previewImage = previewContainer.locator("img")
-    await expect(previewImage).toBeVisible()
-    await expect
-      .poll(() =>
-        previewImage.evaluate((img) => {
-          return img instanceof HTMLImageElement && img.complete
-            ? img.naturalWidth
-            : 0
-        })
-      )
-      .toBeGreaterThan(0)
+    await expect(previewContainer.getByText(/Page 1 of 1/)).toBeVisible()
 
-    // Download attachment matches uploaded file
+    // Download attachment matches uploaded PDF via 302 redirect
     const downloadPromise = page.waitForEvent("download")
     await page.getByTestId("download-button").click()
     const download = await downloadPromise
@@ -84,7 +74,7 @@ test.describe("Course Material upload, preview, and download journey", () => {
     expect(downloadPath).toBeTruthy()
     if (downloadPath) {
       const downloadedBytes = await fs.readFile(downloadPath)
-      expect(downloadedBytes.equals(SAMPLE_PNG_BUFFER)).toBe(true)
+      expect(downloadedBytes.equals(SAMPLE_PDF_BUFFER)).toBe(true)
     }
 
     // Course Material is also discoverable from the catalog

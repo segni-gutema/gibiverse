@@ -1,37 +1,53 @@
 import { randomUUID } from "node:crypto"
 import { and, desc, eq, type SQL } from "drizzle-orm"
-import { course, department, university } from "../../db/schema/academic.js"
-import { user as studentTable } from "../../db/schema/auth.js"
-import { courseMaterial } from "../../db/schema/course-material.js"
 import type { CourseMaterialType } from "@gibiverse/shared/types"
-import {
-  ok,
-  err,
-  type Db,
-  type StudentIdentity,
-  type Result,
-} from "../../lib/result.js"
-import type { StorageProvider } from "../../storage/types.js"
 import {
   academicPeriodSchema,
   courseMaterialTypeSchema,
+  getCourseMaterialExtension,
   validateFile,
 } from "@gibiverse/shared/validation"
+import { course, department, university } from "../../db/schema/academic.js"
+import { user as studentTable } from "../../db/schema/auth.js"
+import { courseMaterial } from "../../db/schema/course-material.js"
+import {
+  err,
+  ok,
+  type Db,
+  type Result,
+  type StudentIdentity,
+} from "../../lib/result.js"
+import {
+  formatContentDisposition,
+  sanitizeFileName,
+} from "../../storage/signing.js"
+import type { StorageProvider } from "../../storage/types.js"
+import { hasValidMagicBytes } from "./magic-bytes.js"
+import { signUploadToken, verifyUploadToken } from "./upload-token.js"
 
-export type CourseMaterialFileInput = {
-  name: string
-  size: number
-  type: string
-  data: Buffer
-}
+const UPLOAD_URL_TTL_SECONDS = 15 * 60
+const UPLOAD_TOKEN_TTL_SECONDS = 30 * 60
+const READ_URL_TTL_SECONDS = 15 * 60
+const MAGIC_BYTE_SAMPLE_END = 15 // bytes 0..15 inclusive = 16 bytes
 
-export type UploadInput = {
+export type UploadIntentInput = {
   student: StudentIdentity
   title: string
   courseId: string
   courseMaterialType: CourseMaterialType | string
   academicPeriod: string
-  file: CourseMaterialFileInput
+  fileName: string
+  mimeType: string
+  fileSize: number
+}
+
+export type ConfirmUploadInput = {
+  student: StudentIdentity
+  uploadToken: string
+  title: string
+  courseId: string
+  courseMaterialType: CourseMaterialType | string
+  academicPeriod: string
 }
 
 export type ListFilters = {
@@ -41,25 +57,39 @@ export type ListFilters = {
   courseId?: string
 }
 
-export type StreamResult = {
-  stream: ReadableStream<Uint8Array>
-  contentType: string
-  fileName: string
-  size: number
+export type PresignedUrlResult = {
+  url: string
+  expiresAt: string
+}
+
+export type UploadIntentResult = {
+  uploadUrl: string
+  uploadToken: string
+  expiresAt: string
 }
 
 export function createCourseMaterials(deps: {
   db: Db
   storage: StorageProvider
+  signingSecret: string
 }) {
-  const { db, storage } = deps
+  const { db, storage, signingSecret } = deps
 
-  async function upload(
-    input: UploadInput
-  ): Promise<Result<typeof courseMaterial.$inferSelect>> {
+  async function ensureCourseExists(courseId: string): Promise<boolean> {
+    const [existingCourse] = await db
+      .select({ id: course.id })
+      .from(course)
+      .where(eq(course.id, courseId))
+      .limit(1)
+    return Boolean(existingCourse)
+  }
+
+  async function createUploadIntent(
+    input: UploadIntentInput
+  ): Promise<Result<UploadIntentResult>> {
     const title = input.title.trim()
     const courseId = input.courseId.trim()
-    const { courseMaterialType, academicPeriod } = input
+    const fileName = input.fileName.trim()
 
     if (!title) {
       return err("validation", "Title is required")
@@ -67,38 +97,135 @@ export function createCourseMaterials(deps: {
     if (!courseId) {
       return err("validation", "Course is required")
     }
-    if (!courseMaterialTypeSchema.safeParse(courseMaterialType).success) {
+    if (!courseMaterialTypeSchema.safeParse(input.courseMaterialType).success) {
       return err("validation", "Invalid course material type")
     }
-    if (!academicPeriodSchema.safeParse(academicPeriod).success) {
+    if (!academicPeriodSchema.safeParse(input.academicPeriod).success) {
       return err("validation", "Invalid academic period")
     }
 
     const fileValidation = validateFile({
-      name: input.file.name,
-      size: input.file.size,
-      type: input.file.type,
+      name: fileName,
+      size: input.fileSize,
+      type: input.mimeType,
     })
-    if (!fileValidation.valid) {
+    if (!fileValidation.valid || !fileValidation.normalizedMimeType) {
       return err("validation", fileValidation.error ?? "Invalid file")
     }
 
-    const [existingCourse] = await db
-      .select({ id: course.id })
-      .from(course)
-      .where(eq(course.id, courseId))
-      .limit(1)
-
-    if (!existingCourse) {
+    if (!(await ensureCourseExists(courseId))) {
       return err("validation", "Course not found")
     }
 
-    const id = randomUUID()
-    const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_")
-    const storageKey = `course-materials/${id}/${safeName}`
+    const uploadId = randomUUID()
+    const safeName = sanitizeFileName(fileName)
+    const pendingKey = `pending/course-materials/${input.student.id}/${uploadId}/${safeName}`
+    const normalizedMimeType = fileValidation.normalizedMimeType
+    const uploadUrl = await storage.getUploadUrl(pendingKey, {
+      contentType: normalizedMimeType,
+      contentLength: input.fileSize,
+      expiresIn: UPLOAD_URL_TTL_SECONDS,
+    })
 
-    const putResult = await storage.put(storageKey, input.file.data, {
-      contentType: input.file.type || "application/octet-stream",
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    const tokenExpiresAt = nowSeconds + UPLOAD_TOKEN_TTL_SECONDS
+    const uploadToken = signUploadToken(
+      {
+        studentId: input.student.id,
+        pendingKey,
+        fileName,
+        mimeType: normalizedMimeType,
+        fileSize: input.fileSize,
+        expiresAt: tokenExpiresAt,
+      },
+      signingSecret
+    )
+
+    const urlExpiresAt = new Date(
+      (nowSeconds + UPLOAD_URL_TTL_SECONDS) * 1000
+    ).toISOString()
+
+    return ok({
+      uploadUrl,
+      uploadToken,
+      expiresAt: urlExpiresAt,
+    })
+  }
+
+  async function confirmUpload(
+    input: ConfirmUploadInput
+  ): Promise<Result<typeof courseMaterial.$inferSelect>> {
+    const title = input.title.trim()
+    const courseId = input.courseId.trim()
+
+    if (!title) {
+      return err("validation", "Title is required")
+    }
+    if (!courseId) {
+      return err("validation", "Course is required")
+    }
+    if (!courseMaterialTypeSchema.safeParse(input.courseMaterialType).success) {
+      return err("validation", "Invalid course material type")
+    }
+    if (!academicPeriodSchema.safeParse(input.academicPeriod).success) {
+      return err("validation", "Invalid academic period")
+    }
+
+    const verified = verifyUploadToken(input.uploadToken, signingSecret)
+    if (!verified.ok) {
+      return err("validation", verified.error)
+    }
+
+    const tokenPayload = verified.payload
+    if (tokenPayload.studentId !== input.student.id) {
+      return err("forbidden", "Upload token does not belong to this user")
+    }
+
+    const extension = getCourseMaterialExtension(tokenPayload.fileName)
+    if (!extension) {
+      return err("validation", "Unsupported course material file extension")
+    }
+
+    if (!(await ensureCourseExists(courseId))) {
+      return err("validation", "Course not found")
+    }
+
+    const head = await storage.head(tokenPayload.pendingKey)
+    if (!head) {
+      return err("validation", "Uploaded file not found in storage")
+    }
+    if (head.size !== tokenPayload.fileSize) {
+      await storage.delete(tokenPayload.pendingKey)
+      return err(
+        "validation",
+        "Uploaded file size does not match upload intent"
+      )
+    }
+
+    const magicBytes = await storage.readRange(
+      tokenPayload.pendingKey,
+      0,
+      MAGIC_BYTE_SAMPLE_END
+    )
+    if (!hasValidMagicBytes(extension, magicBytes)) {
+      await storage.delete(tokenPayload.pendingKey)
+      return err(
+        "validation",
+        "Uploaded file content does not match its declared format"
+      )
+    }
+
+    const id = randomUUID()
+    const safeName = sanitizeFileName(tokenPayload.fileName)
+    const canonicalKey = `course-materials/${id}/${safeName}`
+    const contentDisposition = formatContentDisposition(
+      "attachment",
+      tokenPayload.fileName
+    )
+
+    await storage.copy(tokenPayload.pendingKey, canonicalKey, {
+      contentType: tokenPayload.mimeType,
+      contentDisposition,
     })
 
     try {
@@ -109,18 +236,34 @@ export function createCourseMaterials(deps: {
           title,
           courseId,
           userId: input.student.id,
-          courseMaterialType,
-          academicPeriod,
-          filePath: putResult.key,
-          fileName: input.file.name,
-          mimeType: input.file.type || "application/octet-stream",
-          fileSize: putResult.size,
+          courseMaterialType: input.courseMaterialType,
+          academicPeriod: input.academicPeriod,
+          filePath: canonicalKey,
+          fileName: tokenPayload.fileName,
+          mimeType: tokenPayload.mimeType,
+          fileSize: tokenPayload.fileSize,
         })
         .returning()
 
+      try {
+        await storage.delete(tokenPayload.pendingKey)
+      } catch (cleanupError) {
+        console.error("Failed to delete pending upload object after confirm:", {
+          pendingKey: tokenPayload.pendingKey,
+          error: cleanupError,
+        })
+      }
+
       return ok(created!)
     } catch (error) {
-      await storage.delete(putResult.key)
+      try {
+        await storage.delete(canonicalKey)
+      } catch (cleanupError) {
+        console.error(
+          "Failed to delete promoted object after DB insert failure:",
+          { canonicalKey, error: cleanupError }
+        )
+      }
       throw error
     }
   }
@@ -234,9 +377,10 @@ export function createCourseMaterials(deps: {
     return ok(row)
   }
 
-  async function stream(
-    courseMaterialId?: string
-  ): Promise<Result<StreamResult>> {
+  async function createReadUrl(
+    courseMaterialId: string | undefined,
+    disposition: "inline" | "attachment"
+  ): Promise<Result<PresignedUrlResult>> {
     if (!courseMaterialId) {
       return err("not_found", "Course material not found")
     }
@@ -245,7 +389,6 @@ export function createCourseMaterials(deps: {
       .select({
         filePath: courseMaterial.filePath,
         fileName: courseMaterial.fileName,
-        mimeType: courseMaterial.mimeType,
       })
       .from(courseMaterial)
       .where(eq(courseMaterial.id, courseMaterialId))
@@ -255,24 +398,39 @@ export function createCourseMaterials(deps: {
       return err("not_found", "Course material not found")
     }
 
-    const stored = await storage.get(row.filePath)
-    if (!stored) {
-      return err("not_found", "Course material content not found")
-    }
+    const url = await storage.getDownloadUrl(row.filePath, {
+      expiresIn: READ_URL_TTL_SECONDS,
+      disposition,
+      fileName: row.fileName,
+    })
 
     return ok({
-      stream: stored.stream,
-      contentType: row.mimeType,
-      fileName: row.fileName,
-      size: stored.size,
+      url,
+      expiresAt: new Date(
+        Date.now() + READ_URL_TTL_SECONDS * 1000
+      ).toISOString(),
     })
   }
 
+  function getPreviewUrl(
+    courseMaterialId?: string
+  ): Promise<Result<PresignedUrlResult>> {
+    return createReadUrl(courseMaterialId, "inline")
+  }
+
+  function getDownloadUrl(
+    courseMaterialId?: string
+  ): Promise<Result<PresignedUrlResult>> {
+    return createReadUrl(courseMaterialId, "attachment")
+  }
+
   return {
-    upload,
+    createUploadIntent,
+    confirmUpload,
     list,
     get,
-    stream,
+    getPreviewUrl,
+    getDownloadUrl,
   }
 }
 

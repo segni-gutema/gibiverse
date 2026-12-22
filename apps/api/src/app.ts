@@ -23,6 +23,7 @@ import { createStorage, type StorageProvider } from "./storage/index.js"
 import { createAcademicRoutes } from "./routes/academic.js"
 import { createQuestionRoutes } from "./routes/questions.js"
 import { createCourseMaterialRoutes } from "./routes/course-materials.js"
+import { createFileRoutes } from "./routes/files.js"
 import { createSearchRoutes } from "./routes/search.js"
 import { createOverviewRoutes } from "./routes/overview.js"
 
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps = {}) {
   const courseMaterials = createCourseMaterials({
     db: resolvedDb,
     storage: resolvedStorage,
+    signingSecret: env.betterAuth.secret,
   })
   const qa = createQa({ db: resolvedDb })
   const search = createSearch({ db: resolvedDb })
@@ -93,6 +95,7 @@ export function createApp(deps: AppDeps = {}) {
       createCourseMaterialRoutes({ courseMaterials })
     )
     .route("/api/questions", createQuestionRoutes({ qa }))
+    .route("/api/files", createFileRoutes({ storage: resolvedStorage }))
     .route("/api/search", createSearchRoutes({ search }))
     .route("/api/overview", createOverviewRoutes({ overview }))
 
