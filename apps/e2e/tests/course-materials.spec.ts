@@ -108,6 +108,7 @@ test.describe("Course Material upload, preview, and download journey", () => {
     await dialog.getByRole("button", { name: "Upload" }).click()
 
     await page.waitForURL(/\/course-materials\/[^/]+$/)
+    await expect(page).not.toHaveURL(/\/course-materials\/upload$/)
     const detailUrl = page.url()
 
     const preview = page.getByTestId("preview-pdf")
