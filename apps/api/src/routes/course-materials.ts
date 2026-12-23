@@ -4,6 +4,7 @@ import {
   confirmCourseMaterialUploadSchema,
   courseMaterialUploadIntentSchema,
   listCourseMaterialsQuerySchema,
+  updateCourseMaterialSchema,
 } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
 import { validationErrorHandler } from "../lib/validation.js"
@@ -156,4 +157,52 @@ export function createCourseMaterialRoutes({
         return c.json(result.data, 201)
       }
     )
+    .patch(
+      "/:id",
+      requireAuth,
+      zValidator(
+        "json",
+        updateCourseMaterialSchema,
+        validationErrorHandler("Invalid course material update")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        if (!user) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const input = c.req.valid("json")
+        const result = await courseMaterials.update({
+          student: { id: user.id, name: user.name },
+          courseMaterialId: c.req.param("id"),
+          ...input,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data, 200)
+      }
+    )
+    .delete("/:id", requireAuth, async (c) => {
+      const user = c.get("user")
+      if (!user) {
+        return c.json({ error: "Unauthorized" }, 401)
+      }
+
+      const result = await courseMaterials.remove({
+        student: { id: user.id, name: user.name },
+        courseMaterialId: c.req.param("id"),
+      })
+
+      if (!result.ok) {
+        return c.json({ error: result.error.message }, statusFor(result.error))
+      }
+
+      return c.body(null, 204)
+    })
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, Download } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { CourseMaterialPreview } from "@/components/course-material-preview"
+import { CourseMaterialActions } from "@/components/course-material-actions"
 import { getServerClient } from "@/lib/server-api-client"
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
@@ -68,24 +69,27 @@ export default async function CourseMaterialDetailPage({
             {courseMaterial.title}
           </h1>
 
-          <Button
-            size="lg"
-            className="shrink-0 bg-emerald-600 font-medium text-white shadow-sm hover:bg-emerald-700"
-            nativeButton={false}
-            render={
-              <a
-                href={courseMaterialDownloadUrl(courseMaterial.id)}
-                download={courseMaterial.fileName}
-              />
-            }
-            data-testid="download-button"
-          >
-            <Download className="mr-2 size-4" />
-            Download
-            <span className="ml-2.5 rounded bg-emerald-700/80 px-2 py-0.5 font-mono text-xs font-normal tracking-wide">
-              {fileExt} · {formatBytes(courseMaterial.fileSize)}
-            </span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <Button
+              size="lg"
+              className="shrink-0 bg-emerald-600 font-medium text-white shadow-sm hover:bg-emerald-700"
+              nativeButton={false}
+              render={
+                <a
+                  href={courseMaterialDownloadUrl(courseMaterial.id)}
+                  download={courseMaterial.fileName}
+                />
+              }
+              data-testid="download-button"
+            >
+              <Download className="mr-2 size-4" />
+              Download
+              <span className="ml-2.5 rounded bg-emerald-700/80 px-2 py-0.5 font-mono text-xs font-normal tracking-wide">
+                {fileExt} · {formatBytes(courseMaterial.fileSize)}
+              </span>
+            </Button>
+            <CourseMaterialActions courseMaterial={courseMaterial} />
+          </div>
         </div>
 
         {/* Row 2: University, Department, Course, Academic Year in middle */}
@@ -109,6 +113,14 @@ export default async function CourseMaterialDetailPage({
             {formatUploadDate(courseMaterial.createdAt)} (
             {formatRelativeUploadDate(courseMaterial.createdAt)})
           </span>
+          {courseMaterial.editedAt ? (
+            <>
+              <span className="text-muted-foreground/40">·</span>
+              <span data-testid="edited-indicator">
+                Edited {formatUploadDate(courseMaterial.editedAt)}
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
 

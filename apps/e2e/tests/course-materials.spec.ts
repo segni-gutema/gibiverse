@@ -84,6 +84,125 @@ test.describe("Course Material upload, preview, and download journey", () => {
     await expect(page.getByText(materialTitle)).toBeVisible()
   })
 
+  test("Author can edit Course Material metadata without replacing the file and permanently delete it", async ({
+    page,
+    seedStudent,
+  }) => {
+    const uniqueId = crypto.randomUUID().slice(0, 8)
+    const fileName = `cs201-editable-${uniqueId}.pdf`
+    const materialTitle = `E2E Editable Material ${uniqueId}`
+    const updatedTitle = `E2E Edited Material ${uniqueId}`
+    const year = new Date().getFullYear()
+    const nextPeriodLabel = `${year}/${year + 1} Semester 2`
+
+    const student = await seedStudent()
+    await signInStudentViaUi(page, student)
+
+    await page.goto("/course-materials/upload")
+    const uploadDialog = page.getByRole("dialog")
+    await uploadDialog.locator('input[type="file"]').setInputFiles({
+      name: fileName,
+      mimeType: "application/pdf",
+      buffer: SAMPLE_PDF_BUFFER,
+    })
+    await uploadDialog.getByRole("button", { name: "Continue" }).click()
+    await uploadDialog.getByLabel("Title").fill(materialTitle)
+    await selectSeededCourse(page)
+    await uploadDialog.getByRole("button", { name: "Upload" }).click()
+
+    await page.waitForURL(/\/course-materials\/[^/]+$/)
+    await expect(page).not.toHaveURL(/\/course-materials\/upload$/)
+    const detailPath = new URL(page.url()).pathname
+    await expect(
+      page.getByRole("heading", { name: materialTitle })
+    ).toBeVisible()
+    await expect(page.getByTestId("edited-indicator")).toHaveCount(0)
+    await expect(page.getByTestId("edit-course-material-button")).toBeVisible()
+    await expect(
+      page.getByTestId("delete-course-material-button")
+    ).toBeVisible()
+
+    // Edit metadata through the Dialog
+    await page.getByTestId("edit-course-material-button").click()
+    const editDialog = page.getByRole("dialog")
+    await expect(editDialog).toBeVisible()
+    await expect(
+      editDialog.getByRole("heading", { name: "Edit Course Material" })
+    ).toBeVisible()
+    await expect(editDialog).toContainText(/uploaded file cannot be replaced/i)
+    await expect(editDialog).toContainText(fileName)
+    await expect(editDialog).toContainText(/cannot be replaced/i)
+
+    await expect(
+      editDialog.getByTestId("university-picker-trigger")
+    ).toBeEnabled()
+    await editDialog.getByLabel("Title").fill(updatedTitle)
+    await editDialog.getByTestId("edit-course-material-type-trigger").click()
+    await page.getByRole("option", { name: "Lecture Notes" }).click()
+    await editDialog.getByTestId("edit-academic-period-trigger").click()
+    await page.getByRole("option", { name: nextPeriodLabel }).click()
+    await editDialog.getByTestId("course-picker-trigger").click()
+    await page.getByRole("option", { name: "MA101 — Calculus I" }).click()
+
+    await editDialog.getByRole("button", { name: "Save Changes" }).click()
+    await expect(editDialog).not.toBeVisible()
+    await expect(
+      page.getByRole("heading", { name: updatedTitle })
+    ).toBeVisible()
+    await expect(page.getByText(/MA101/)).toBeVisible()
+    await expect(page.getByText(nextPeriodLabel)).toBeVisible()
+    await expect(page.getByTestId("edited-indicator")).toHaveText(/^Edited /)
+
+    const apiDetailPath = detailPath.replace(
+      /^\/course-materials\//,
+      "/api/course-materials/"
+    )
+    const editedRes = await page.request.get(apiDetailPath)
+    expect(editedRes.status()).toBe(200)
+    const editedBody = (await editedRes.json()) as {
+      title: string
+      courseMaterialType: string
+      academicPeriod: string
+      courseId: string
+      fileName: string
+      mimeType: string
+      fileSize: number
+      editedAt: string | null
+    }
+    expect(editedBody).toMatchObject({
+      title: updatedTitle,
+      courseMaterialType: "notes",
+      academicPeriod: `${year}/${year + 1} semester 2`,
+      courseId: "course_ma101",
+      fileName,
+      mimeType: "application/pdf",
+      fileSize: SAMPLE_PDF_BUFFER.byteLength,
+    })
+    expect(editedBody.editedAt).toBeTruthy()
+
+    // Delete via destructive confirmation Dialog and redirect to catalog
+    await page.getByTestId("delete-course-material-button").click()
+    const deleteDialog = page.getByRole("dialog")
+    await expect(deleteDialog).toBeVisible()
+    await expect(
+      deleteDialog.getByRole("heading", { name: "Delete Course Material" })
+    ).toBeVisible()
+    await expect(deleteDialog).toContainText(updatedTitle)
+    await expect(deleteDialog).toContainText(/cannot be undone/i)
+
+    await deleteDialog
+      .getByRole("button", { name: "Delete Permanently" })
+      .click()
+    await page.waitForURL(/\/course-materials$/)
+    await expect(
+      page.getByRole("heading", { name: "Course Materials", exact: true })
+    ).toBeVisible()
+    await expect(page.getByText(updatedTitle)).toHaveCount(0)
+
+    const deletedRes = await page.request.get(apiDetailPath)
+    expect(deletedRes.status()).toBe(404)
+  })
+
   test("PDF preview supports zoom, fit width, page jump, arrow keys, and 1x expired preview-url refresh", async ({
     page,
     seedStudent,

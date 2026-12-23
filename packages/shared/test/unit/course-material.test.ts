@@ -20,6 +20,7 @@ import {
   listCourseMaterialsQuerySchema,
   courseMaterialUploadIntentSchema,
   confirmCourseMaterialUploadSchema,
+  updateCourseMaterialSchema,
   normalizeCourseMaterialMimeType,
 } from "../../src/validation/course-material.js"
 
@@ -447,6 +448,44 @@ describe("courseMaterialUploadIntentSchema and confirmCourseMaterialUploadSchema
         courseMaterialType: "exam",
         academicPeriod: "2025/2026 semester 1",
       }).success
+    ).toBe(false)
+  })
+
+  it("validates partial Course Material metadata update payloads", () => {
+    const trimmed = updateCourseMaterialSchema.safeParse({
+      title: "  Updated title  ",
+      courseId: "  course_2  ",
+      academicPeriod: " 2025/2026 semester 2 ",
+      courseMaterialType: "notes",
+    })
+    expect(trimmed.success).toBe(true)
+    if (trimmed.success) {
+      expect(trimmed.data).toEqual({
+        title: "Updated title",
+        courseId: "course_2",
+        academicPeriod: "2025/2026 semester 2",
+        courseMaterialType: "notes",
+      })
+    }
+
+    expect(
+      updateCourseMaterialSchema.safeParse({ courseMaterialType: "assignment" })
+        .success
+    ).toBe(true)
+    expect(updateCourseMaterialSchema.safeParse({}).success).toBe(false)
+    expect(updateCourseMaterialSchema.safeParse({ title: "   " }).success).toBe(
+      false
+    )
+    expect(
+      updateCourseMaterialSchema.safeParse({ courseId: "  " }).success
+    ).toBe(false)
+    expect(
+      updateCourseMaterialSchema.safeParse({ courseMaterialType: "book" })
+        .success
+    ).toBe(false)
+    expect(
+      updateCourseMaterialSchema.safeParse({ academicPeriod: "2025 fall" })
+        .success
     ).toBe(false)
   })
 })

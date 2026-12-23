@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8e51ff31-1af0-418e-bc59-d4bc90a47288",
+  "prevIds": [
+    "c06e6885-3251-462e-82ce-01051af43a21"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "course_material",
+        "edited_at"
+      ],
+      "writes": [
+        "s|col|public.course_material.edited_at",
+        "n|col|public.course_material.edited_at",
+        "e|col|public.course_material.edited_at"
+      ],
+      "reads": [
+        "n|tbl|public.course_material",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "course_material",
+        "name": "edited_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

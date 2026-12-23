@@ -23,6 +23,7 @@ export const courseMaterial = pgTable("course_material", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const courseMaterialRelations = relations(courseMaterial, ({ one }) => ({

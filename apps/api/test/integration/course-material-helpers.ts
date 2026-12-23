@@ -32,13 +32,16 @@ export async function createTempStorageDir(
 }
 
 export async function createIsolatedCourseMaterialApp(
-  prefix = "gibiverse-cm-http-"
+  prefix = "gibiverse-cm-http-",
+  options?: { storage?: StorageProvider }
 ) {
   const storageDir = await createTempStorageDir(prefix)
-  const storage = new LocalStorage({
-    basePath: storageDir,
-    secret: TEST_SIGNING_SECRET,
-  })
+  const storage =
+    options?.storage ??
+    new LocalStorage({
+      basePath: storageDir,
+      secret: TEST_SIGNING_SECRET,
+    })
   const courseMaterials = createCourseMaterials({
     db,
     storage,

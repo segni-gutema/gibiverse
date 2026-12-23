@@ -196,3 +196,23 @@ export const confirmCourseMaterialUploadSchema = z.object({
 export type ConfirmCourseMaterialUploadInput = z.infer<
   typeof confirmCourseMaterialUploadSchema
 >
+
+export const updateCourseMaterialSchema = z
+  .object({
+    title: z.string().trim().min(1, "Title is required").optional(),
+    courseMaterialType: courseMaterialTypeSchema.optional(),
+    academicPeriod: academicPeriodSchema.optional(),
+    courseId: z.string().trim().min(1, "Course is required").optional(),
+  })
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.courseMaterialType !== undefined ||
+      data.academicPeriod !== undefined ||
+      data.courseId !== undefined,
+    { message: "At least one editable field is required" }
+  )
+
+export type UpdateCourseMaterialInput = z.infer<
+  typeof updateCourseMaterialSchema
+>

@@ -57,6 +57,35 @@ export type ConfirmUploadInput = {
   academicPeriod: string
 }
 
+export type UpdateCourseMaterialInput = {
+  student: StudentIdentity
+  courseMaterialId?: string
+  title?: string
+  courseMaterialType?: CourseMaterialType | string
+  academicPeriod?: string
+  courseId?: string
+}
+
+export type CourseMaterialDetail = {
+  id: string
+  title: string
+  courseMaterialType: string
+  academicPeriod: string
+  fileName: string
+  mimeType: string
+  fileSize: number
+  createdAt: Date
+  editedAt: Date | null
+  courseId: string
+  courseCode: string
+  courseName: string
+  universityId: string
+  universityName: string
+  departmentName: string
+  studentId: string
+  studentName: string
+}
+
 export type ListFilters = {
   courseMaterialType?: CourseMaterialType | string
   universityId?: string
@@ -395,26 +424,9 @@ export function createCourseMaterials(deps: {
     return ok({ items, nextCursor, hasMore })
   }
 
-  async function get(courseMaterialId?: string): Promise<
-    Result<{
-      id: string
-      title: string
-      courseMaterialType: string
-      academicPeriod: string
-      fileName: string
-      mimeType: string
-      fileSize: number
-      createdAt: Date
-      courseId: string
-      courseCode: string
-      courseName: string
-      universityId: string
-      universityName: string
-      departmentName: string
-      studentId: string
-      studentName: string
-    }>
-  > {
+  async function get(
+    courseMaterialId?: string
+  ): Promise<Result<CourseMaterialDetail>> {
     if (!courseMaterialId) {
       return err("not_found", "Course material not found")
     }
@@ -429,6 +441,7 @@ export function createCourseMaterials(deps: {
         mimeType: courseMaterial.mimeType,
         fileSize: courseMaterial.fileSize,
         createdAt: courseMaterial.createdAt,
+        editedAt: courseMaterial.editedAt,
         courseId: courseMaterial.courseId,
         courseCode: course.code,
         courseName: course.name,
@@ -451,6 +464,182 @@ export function createCourseMaterials(deps: {
     }
 
     return ok(row)
+  }
+
+  async function update(
+    input: UpdateCourseMaterialInput
+  ): Promise<Result<CourseMaterialDetail>> {
+    const courseMaterialId = input.courseMaterialId
+    if (!courseMaterialId) {
+      return err("not_found", "Course material not found")
+    }
+
+    const outcome = await db.transaction(async (tx): Promise<Result<void>> => {
+      const [existing] = await tx
+        .select({
+          id: courseMaterial.id,
+          title: courseMaterial.title,
+          courseId: courseMaterial.courseId,
+          userId: courseMaterial.userId,
+          courseMaterialType: courseMaterial.courseMaterialType,
+          academicPeriod: courseMaterial.academicPeriod,
+        })
+        .from(courseMaterial)
+        .where(eq(courseMaterial.id, courseMaterialId))
+        .for("update")
+
+      if (!existing) {
+        return err("not_found", "Course material not found")
+      }
+
+      if (existing.userId !== input.student.id) {
+        return err(
+          "forbidden",
+          "Only the author can modify this course material"
+        )
+      }
+
+      let nextTitle = existing.title
+      if (input.title !== undefined) {
+        nextTitle = input.title.trim()
+        if (!nextTitle) {
+          return err("validation", "Title is required")
+        }
+      }
+
+      let nextCourseMaterialType = existing.courseMaterialType
+      if (input.courseMaterialType !== undefined) {
+        if (
+          !courseMaterialTypeSchema.safeParse(input.courseMaterialType).success
+        ) {
+          return err("validation", "Invalid course material type")
+        }
+        nextCourseMaterialType = input.courseMaterialType
+      }
+
+      let nextAcademicPeriod = existing.academicPeriod
+      if (input.academicPeriod !== undefined) {
+        const parsedPeriod = academicPeriodSchema.safeParse(
+          input.academicPeriod
+        )
+        if (!parsedPeriod.success) {
+          return err("validation", "Invalid academic period")
+        }
+        nextAcademicPeriod = parsedPeriod.data
+      }
+
+      let nextCourseId = existing.courseId
+      if (input.courseId !== undefined) {
+        nextCourseId = input.courseId.trim()
+        if (!nextCourseId) {
+          return err("validation", "Course is required")
+        }
+      }
+
+      const changed =
+        nextTitle !== existing.title ||
+        nextCourseId !== existing.courseId ||
+        nextCourseMaterialType !== existing.courseMaterialType ||
+        nextAcademicPeriod !== existing.academicPeriod
+
+      if (!changed) {
+        return ok(undefined)
+      }
+
+      if (nextCourseId !== existing.courseId) {
+        const [existingCourse] = await tx
+          .select({ id: course.id })
+          .from(course)
+          .where(eq(course.id, nextCourseId))
+          .limit(1)
+        if (!existingCourse) {
+          return err("validation", "Course not found")
+        }
+      }
+
+      await tx
+        .update(courseMaterial)
+        .set({
+          title: nextTitle,
+          courseId: nextCourseId,
+          courseMaterialType: nextCourseMaterialType,
+          academicPeriod: nextAcademicPeriod,
+          editedAt: new Date(),
+        })
+        .where(eq(courseMaterial.id, courseMaterialId))
+
+      return ok(undefined)
+    })
+
+    if (!outcome.ok) {
+      return err(outcome.error.code, outcome.error.message)
+    }
+
+    return get(courseMaterialId)
+  }
+
+  async function remove(input: {
+    student: StudentIdentity
+    courseMaterialId?: string
+  }): Promise<Result<void>> {
+    const courseMaterialId = input.courseMaterialId
+    if (!courseMaterialId) {
+      return err("not_found", "Course material not found")
+    }
+
+    const deleted = await db.transaction(
+      async (tx): Promise<Result<string>> => {
+        const [existing] = await tx
+          .select({
+            id: courseMaterial.id,
+            userId: courseMaterial.userId,
+          })
+          .from(courseMaterial)
+          .where(eq(courseMaterial.id, courseMaterialId))
+          .for("update")
+
+        if (!existing) {
+          return err("not_found", "Course material not found")
+        }
+
+        if (existing.userId !== input.student.id) {
+          return err(
+            "forbidden",
+            "Only the author can delete this course material"
+          )
+        }
+
+        const [row] = await tx
+          .delete(courseMaterial)
+          .where(eq(courseMaterial.id, courseMaterialId))
+          .returning({ filePath: courseMaterial.filePath })
+
+        if (!row) {
+          return err("not_found", "Course material not found")
+        }
+
+        return ok(row.filePath)
+      }
+    )
+
+    if (!deleted.ok) {
+      return err(deleted.error.code, deleted.error.message)
+    }
+
+    try {
+      await storage.delete(deleted.data)
+    } catch (error) {
+      console.error(
+        "Failed to delete course material object from storage after deletion:",
+        {
+          courseMaterialId,
+          storageKey: deleted.data,
+          error,
+        }
+      )
+    }
+
+    return ok(undefined)
   }
 
   async function createReadUrl(
@@ -505,6 +694,8 @@ export function createCourseMaterials(deps: {
     confirmUpload,
     list,
     get,
+    update,
+    remove,
     getPreviewUrl,
     getDownloadUrl,
   }
