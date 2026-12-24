@@ -1,4 +1,4 @@
-import { AskQuestionButton } from "@/components/ask-question-button"
+import { AskQuestionForm } from "@/components/ask-question-form"
 import { getServerClient } from "@/lib/server-api-client"
 import type { University } from "@gibiverse/shared/types"
 
@@ -31,16 +31,15 @@ export default async function AskQuestionPage({
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-12 sm:px-6 lg:px-8">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Ask a Question</h1>
         <p className="text-sm text-muted-foreground">
-          Post an academic question tied to a course.
+          Post an academic question tied to a course using Markdown and LaTeX.
         </p>
       </div>
-      <AskQuestionButton
+      <AskQuestionForm
         universities={universities}
-        autoOpen
         initialCourseId={initialCourseId}
         initialUniversityId={initialUniversityId}
       />

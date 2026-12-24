@@ -1,6 +1,10 @@
 import { z } from "zod"
 import { DEFAULT_QUESTIONS_PAGE_SIZE } from "../types/pagination"
-import { QUESTION_SORT_OPTIONS } from "../types/qa"
+import {
+  MAX_QA_BODY_LENGTH,
+  MAX_QUESTION_TITLE_LENGTH,
+  QUESTION_SORT_OPTIONS,
+} from "../types/qa"
 import {
   optionalBooleanQueryParam,
   optionalLimitQueryParam,
@@ -35,8 +39,18 @@ export const askQuestionSchema = z.object({
     .string()
     .trim()
     .min(1, "Title is required")
-    .max(200, "Title is too long"),
-  body: z.string().trim().min(1, "Question body is required"),
+    .max(
+      MAX_QUESTION_TITLE_LENGTH,
+      `Title must be at most ${MAX_QUESTION_TITLE_LENGTH} characters`
+    ),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Question body is required")
+    .max(
+      MAX_QA_BODY_LENGTH,
+      `Question body must be at most ${MAX_QA_BODY_LENGTH} characters`
+    ),
 })
 export type AskQuestionPayload = z.infer<typeof askQuestionSchema>
 
@@ -44,7 +58,14 @@ export type AskQuestionPayload = z.infer<typeof askQuestionSchema>
  * Validated answer submission payload received by the API.
  */
 export const postAnswerSchema = z.object({
-  body: z.string().trim().min(1, "Answer body cannot be empty"),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Answer body cannot be empty")
+    .max(
+      MAX_QA_BODY_LENGTH,
+      `Answer body must be at most ${MAX_QA_BODY_LENGTH} characters`
+    ),
 })
 export type PostAnswerPayload = z.infer<typeof postAnswerSchema>
 

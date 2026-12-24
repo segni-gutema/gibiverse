@@ -5,6 +5,7 @@ import { MessageCircle } from "lucide-react"
 import { cn } from "@gibiverse/ui/lib/utils"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { formatRelativeUploadDate } from "@/lib/formatters"
+import { stripMarkdown } from "@/lib/markdown"
 
 export interface QuestionCardItem {
   id: string
@@ -89,13 +90,13 @@ export function QuestionCard({
 
         <h3 className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
           <Link href={`/questions/${question.id}`} className="hover:underline">
-            {question.title}
+            {stripMarkdown(question.title)}
           </Link>
         </h3>
 
         {question.body ? (
           <p className="line-clamp-2 text-sm text-muted-foreground">
-            {question.body}
+            {stripMarkdown(question.body)}
           </p>
         ) : null}
 

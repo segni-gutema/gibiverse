@@ -109,7 +109,30 @@ describe("askQuestionSchema", () => {
     })
     expect(overLimit.success).toBe(false)
     if (!overLimit.success) {
-      expect(overLimit.error.issues[0]?.message).toBe("Title is too long")
+      expect(overLimit.error.issues[0]?.message).toBe(
+        "Title must be at most 200 characters"
+      )
+    }
+  })
+
+  it("accepts Question body at 20,000 chars and rejects 20,001 chars", () => {
+    const exactLimit = askQuestionSchema.safeParse({
+      title: "Valid Title",
+      body: "a".repeat(20_000),
+      courseId: "course-123",
+    })
+    expect(exactLimit.success).toBe(true)
+
+    const overLimit = askQuestionSchema.safeParse({
+      title: "Valid Title",
+      body: "a".repeat(20_001),
+      courseId: "course-123",
+    })
+    expect(overLimit.success).toBe(false)
+    if (!overLimit.success) {
+      expect(overLimit.error.issues[0]?.message).toBe(
+        "Question body must be at most 20000 characters"
+      )
     }
   })
 })
@@ -128,6 +151,22 @@ describe("postAnswerSchema", () => {
     expect(postAnswerSchema.safeParse({ body: "   \n\t  " }).success).toBe(
       false
     )
+  })
+
+  it("accepts Answer body at 20,000 chars and rejects 20,001 chars", () => {
+    expect(
+      postAnswerSchema.safeParse({ body: "a".repeat(20_000) }).success
+    ).toBe(true)
+
+    const overLimit = postAnswerSchema.safeParse({
+      body: "a".repeat(20_001),
+    })
+    expect(overLimit.success).toBe(false)
+    if (!overLimit.success) {
+      expect(overLimit.error.issues[0]?.message).toBe(
+        "Answer body must be at most 20000 characters"
+      )
+    }
   })
 })
 

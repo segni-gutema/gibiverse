@@ -1,5 +1,8 @@
 import { CATALOG_SORT_OPTIONS } from "./pagination"
 
+export const MAX_QUESTION_TITLE_LENGTH = 200
+export const MAX_QA_BODY_LENGTH = 20_000
+
 /**
  * Summary view of a question as returned by the API list endpoint.
  * Contains only the fields needed for catalog/list rendering.

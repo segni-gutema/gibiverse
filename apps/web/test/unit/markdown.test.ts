@@ -1,31 +1,49 @@
 import { expect, test } from "vitest"
-import { parseMarkdownToNodes } from "../../lib/markdown"
+import { stripMarkdown } from "../../lib/markdown"
 
-test("parseMarkdownToNodes parses headings, paragraphs, and lists", () => {
-  const md = `# Title\n\nThis is a paragraph with **bold** and *italic* and \`code\`.\n\n- Item 1\n- Item 2`
-  const nodes = parseMarkdownToNodes(md)
+test("stripMarkdown removes Markdown syntax while keeping readable prose", () => {
+  const md = `# Title\n\nThis is a paragraph with **bold** and *italic* and \`code\` and ~~strike~~.\n\n- Item 1\n- [x] Done\n1. First\n\n> A quote\n\n[Link](https://example.com) and ![alt](https://example.com/x.png)`
+  const text = stripMarkdown(md)
 
-  expect(nodes[0]?.type).toBe("heading")
-  if (nodes[0]?.type === "heading") {
-    expect(nodes[0].level).toBe(1)
-    expect(nodes[0].text).toBe("Title")
-  }
-
-  expect(nodes[1]?.type).toBe("paragraph")
-
-  expect(nodes[2]?.type).toBe("list")
-  if (nodes[2]?.type === "list") {
-    expect(nodes[2].items).toHaveLength(2)
-  }
+  expect(text).toContain("Title")
+  expect(text).toContain("bold")
+  expect(text).toContain("italic")
+  expect(text).toContain("code")
+  expect(text).toContain("strike")
+  expect(text).toContain("Item 1")
+  expect(text).toContain("First")
+  expect(text).toContain("A quote")
+  expect(text).toContain("Link")
+  expect(text).toContain("alt")
+  expect(text).not.toMatch(/[#*`~>[\]()]/)
 })
 
-test("parseMarkdownToNodes parses code blocks", () => {
-  const md = "```ts\nconst x = 10\n```"
-  const nodes = parseMarkdownToNodes(md)
+test("stripMarkdown strips GFM tables, fenced code, and HTML-like text", () => {
+  const md = `| Name | Value |\n| --- | --- |\n| x | 1 |\n\n\`\`\`ts\nconst x = 10\n\`\`\``
+  const text = stripMarkdown(md)
 
-  expect(nodes[0]?.type).toBe("code_block")
-  if (nodes[0]?.type === "code_block") {
-    expect(nodes[0].language).toBe("ts")
-    expect(nodes[0].code).toBe("const x = 10")
-  }
+  expect(text).toContain("Name")
+  expect(text).toContain("Value")
+  expect(text).toContain("const x = 10")
+  expect(text).not.toContain("---")
+  expect(text).not.toContain("```")
+  expect(text).not.toContain("|")
+})
+
+test("stripMarkdown converts inline and display math into readable text", () => {
+  expect(stripMarkdown("Energy is $E = mc^2$ today.")).toBe(
+    "Energy is E = mc^2 today."
+  )
+  expect(stripMarkdown("$$\\frac{a}{b} + \\sqrt{x}$$")).toBe(
+    "(a)/(b) + sqrt(x)"
+  )
+  expect(stripMarkdown("Costs \\$5 and \\$10")).toBe("Costs $5 and $10")
+})
+
+test("stripMarkdown leaves plain text without Markdown knowledge unchanged", () => {
+  expect(stripMarkdown("Just a normal question about sorting.")).toBe(
+    "Just a normal question about sorting."
+  )
+  expect(stripMarkdown("")).toBe("")
+  expect(stripMarkdown(null)).toBe("")
 })

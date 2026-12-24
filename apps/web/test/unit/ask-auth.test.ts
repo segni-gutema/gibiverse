@@ -3,6 +3,7 @@ import { NextRequest } from "next/server.js"
 import { proxy } from "../../proxy"
 import {
   ASK_QUESTION_PATH,
+  buildAskQuestionHref,
   getAskSignInHref,
 } from "../../app/questions/presentation.js"
 
@@ -13,6 +14,16 @@ test("getAskSignInHref encodes callback URL for ask question", () => {
   expect(getAskSignInHref("/questions")).toBe(
     `/sign-in?callbackUrl=${encodeURIComponent("/questions")}`
   )
+})
+
+test("buildAskQuestionHref carries Course prefill query parameters", () => {
+  expect(buildAskQuestionHref()).toBe("/questions/ask")
+  expect(
+    buildAskQuestionHref({
+      initialCourseId: "course_cs201",
+      initialUniversityId: "uni_demo",
+    })
+  ).toBe("/questions/ask?courseId=course_cs201&universityId=uni_demo")
 })
 
 test("Unauthenticated Ask a Question deep link redirects to sign-in with callbackUrl", () => {

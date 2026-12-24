@@ -62,7 +62,7 @@ test.describe("Browser error and network failure journeys", () => {
     ).toBeVisible()
   })
 
-  test("Ask Question dialog displays server error alert and stays open when API returns 500", async ({
+  test("Dedicated Ask Question form displays server error alert and stays on page when API returns 500", async ({
     page,
     seedStudent,
   }) => {
@@ -71,12 +71,13 @@ test.describe("Browser error and network failure journeys", () => {
     await signInStudentViaUi(page, student)
     await page.goto("/questions/ask")
 
-    const dialog = page.getByRole("dialog")
+    const form = page.getByTestId("ask-question-form")
+    await expect(form).toBeVisible()
     await selectSeededCourse(page)
-    await dialog.getByLabel("Title").fill(`E2E Error Question ${uniqueId}`)
-    await dialog
-      .getByLabel("Question")
-      .fill("Should preserve dialog on API failure.")
+    await form.getByLabel("Title").fill(`E2E Error Question ${uniqueId}`)
+    await form
+      .getByLabel("Question body")
+      .fill("Should preserve the form on API failure.")
 
     await page.route("**/api/questions", async (route) => {
       if (route.request().method() === "POST") {
@@ -90,12 +91,10 @@ test.describe("Browser error and network failure journeys", () => {
       await route.continue()
     })
 
-    await dialog.getByRole("button", { name: "Post Question" }).click()
+    await form.getByRole("button", { name: "Post Question" }).click()
 
-    await expect(dialog.getByRole("alert")).toContainText(
-      "Database unavailable"
-    )
-    await expect(dialog).toBeVisible()
+    await expect(form.getByRole("alert")).toContainText("Database unavailable")
+    await expect(form).toBeVisible()
     await expect(page).toHaveURL(/\/questions\/ask/)
   })
 

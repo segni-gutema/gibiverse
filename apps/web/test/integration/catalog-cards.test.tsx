@@ -86,6 +86,31 @@ test("CourseCard renders code, name, university, department, and counters", () =
   expect(card).toHaveTextContent(/4/)
 })
 
+test("QuestionCard strips Markdown and math syntax into plain text previews", () => {
+  render(
+    <QuestionCard
+      question={{
+        id: "q-3",
+        title: "Simplify **this** expression",
+        body: "Given **bold** text, `code`, and $\\frac{1}{2}$ plus $x^2$.",
+        studentName: "Kalkidan Tesfaye",
+        universityName: "Addis Ababa University",
+        course: { id: "c-1", code: "CS201", name: "Data Structures" },
+        answerCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-3"
+    />
+  )
+
+  const card = screen.getByTestId("question-card-q-3")
+  expect(card).toHaveTextContent(/Given bold text, code, and/)
+  expect(card).toHaveTextContent(/x\^2/)
+  expect(card.textContent).not.toContain("**")
+  expect(card.textContent).not.toContain("\\frac")
+  expect(card.textContent).not.toContain("$")
+})
+
 test("QuestionCard falls back to studentName when authorName is absent", () => {
   render(
     <QuestionCard

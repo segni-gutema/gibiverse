@@ -22,6 +22,7 @@
     "@gibiverse/ui": "workspace:*",
     "better-auth": "catalog:",
     "dompurify": "catalog:",
+    "katex": "catalog:",
     "lucide-react": "catalog:",
     "mammoth": "catalog:",
     "next": "catalog:",
@@ -29,7 +30,12 @@
     "pdfjs-dist": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-pdf": "catalog:"
+    "react-markdown": "catalog:",
+    "react-pdf": "catalog:",
+    "rehype-katex": "catalog:",
+    "rehype-sanitize": "catalog:",
+    "remark-gfm": "catalog:",
+    "remark-math": "catalog:"
   },
   "devDependencies": {
     "@gibiverse/eslint-config": "workspace:*",

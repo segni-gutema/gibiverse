@@ -57,6 +57,33 @@ describe("Question discussion API integration", () => {
     expect(data.error).toMatch(/body/i)
   })
 
+  it("POST /api/questions/:id/answers rejects Answer body exceeding 20,000 characters at route boundary", async () => {
+    const scope = createTestScope("qd_ans_long")
+    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "QD" })
+    const author = await createAuthenticatedStudent({ scope, label: "author" })
+    const respondent = await createAuthenticatedStudent({
+      scope,
+      label: "respondent",
+    })
+    const seededQ = await seedQuestion({
+      scope,
+      courseId: academic.courseId,
+      userId: author.userId,
+    })
+
+    const res = await app.request(`/api/questions/${seededQ.id}/answers`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: respondent.cookie,
+      },
+      body: JSON.stringify({ body: "a".repeat(20_001) }),
+    })
+    expect(res.status).toBe(400)
+    const data = (await res.json()) as { error: string }
+    expect(data.error).toMatch(/body/i)
+  })
+
   it("POST /api/questions/:id/answers returns 404 for non-existent Question", async () => {
     const scope = createTestScope("qd_ans_404")
     const respondent = await createAuthenticatedStudent({

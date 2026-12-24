@@ -1,6 +1,8 @@
 import { Geist_Mono, Inter } from "next/font/google"
 
 import "@gibiverse/ui/globals.css"
+import "katex/dist/katex.min.css"
+import "./markdown.css"
 import { ThemeProvider } from "@gibiverse/ui/components/theme-provider"
 import { Header } from "@/components/header"
 import { cn } from "@gibiverse/ui/lib/utils"

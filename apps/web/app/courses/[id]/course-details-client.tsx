@@ -371,7 +371,6 @@ export function CourseDetailsClient({
               initialUniversityId={course.universityId}
             />
             <AskQuestionButton
-              universities={universities}
               initialCourseId={course.id}
               initialUniversityId={course.universityId}
             />
@@ -631,7 +630,6 @@ export function CourseDetailsClient({
                 </p>
                 <div className="mt-5">
                   <AskQuestionButton
-                    universities={universities}
                     initialCourseId={course.id}
                     initialUniversityId={course.universityId}
                   />

@@ -159,6 +159,19 @@ export function getAskSignInHref(
   return `/sign-in?callbackUrl=${callbackUrl}`
 }
 
+export function buildAskQuestionHref(options?: {
+  initialCourseId?: string
+  initialUniversityId?: string
+}): string {
+  const params = new URLSearchParams()
+  if (options?.initialCourseId) params.set("courseId", options.initialCourseId)
+  if (options?.initialUniversityId) {
+    params.set("universityId", options.initialUniversityId)
+  }
+  const qs = params.toString()
+  return qs ? `${ASK_QUESTION_PATH}?${qs}` : ASK_QUESTION_PATH
+}
+
 export function formatDetailDate(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value
   if (Number.isNaN(date.getTime())) return ""

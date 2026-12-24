@@ -74,7 +74,7 @@ export default async function QuestionsPage({
             </p>
           </div>
         </div>
-        <AskQuestionButton universities={universities} />
+        <AskQuestionButton />
       </div>
 
       {questionsFailed ? (
