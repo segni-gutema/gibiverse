@@ -12,6 +12,7 @@ export const SEARCH_TYPES = [
  * Course directory sorting options supported across courses and search.
  */
 export const COURSE_SORT_OPTIONS = [
+  "relevance",
   "code-asc",
   "materials-desc",
   "qa-desc",

@@ -12,3 +12,15 @@ export type KeysetPage<T> = {
   nextCursor: string | null
   hasMore: boolean
 }
+
+/**
+ * Envelope returned by bounded offset-paginated catalog endpoints (ADR 0011).
+ */
+export type OffsetPage<T> = {
+  items: T[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  hasMore: boolean
+}

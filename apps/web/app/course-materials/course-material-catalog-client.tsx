@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { RotateCcw, Search } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import {
   ToggleGroup,
@@ -10,14 +11,14 @@ import { client } from "@gibiverse/api-client"
 import {
   courseMaterialTypeOptions,
   courseMaterialTypePillLabels,
-  type Course,
   type CourseMaterialSort,
   type University,
 } from "@gibiverse/shared/types"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import { useKeysetCatalog } from "@/hooks/use-keyset-catalog"
-import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { CourseMaterialCard } from "@/components/course-material-card"
+import { UniversityCombobox } from "@/components/university-combobox"
+import { CourseCombobox } from "@/components/course-combobox"
 import {
   catalogEmptyState,
   courseMaterialFiltersToSearchParams,
@@ -43,14 +44,12 @@ const DEFAULT_FILTERS: CourseMaterialFilters = {
 
 export function CourseMaterialCatalogClient({
   universities,
-  courses,
   initialCourseMaterials,
   initialNextCursor = null,
   initialHasMore = false,
   initialFilters = DEFAULT_FILTERS,
 }: {
   universities: University[]
-  courses: Course[]
   initialCourseMaterials: CatalogCourseMaterial[]
   initialNextCursor?: string | null
   initialHasMore?: boolean
@@ -112,24 +111,155 @@ export function CourseMaterialCatalogClient({
   })
 
   const emptyState = catalogEmptyState(filters)
+  const activeType = filters.courseMaterialType
+  const typeValue = activeType ? [activeType] : [ALL_TYPE_KEY]
+  const activeSort = filters.sort ?? "newest"
 
   return (
-    <div className="flex flex-col gap-8">
-      <CatalogFiltersBar
-        universities={universities}
-        courses={courses}
-        filters={filters}
-        onFiltersChange={setFilters}
-      />
+    <div className="flex flex-col gap-6">
+      <section
+        className="flex flex-col gap-3"
+        role="search"
+        aria-label="Filter course materials"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={2}
+            value={typeValue}
+            onValueChange={(next) => {
+              const selected = next[0]
+              if (!selected || selected === ALL_TYPE_KEY) {
+                setFilters((prev) => ({
+                  ...prev,
+                  courseMaterialType: null,
+                }))
+                return
+              }
+              const match = courseMaterialTypeOptions.find(
+                (option) => option.value === selected
+              )
+              setFilters((prev) => ({
+                ...prev,
+                courseMaterialType: match?.value ?? null,
+              }))
+            }}
+            className="flex flex-wrap"
+            aria-label="Filter by course material type"
+            data-testid="course-material-type-filters"
+          >
+            <ToggleGroupItem
+              value={ALL_TYPE_KEY}
+              aria-label="All types"
+              className={ACTIVE_TOGGLE_CLASSES}
+            >
+              All
+            </ToggleGroupItem>
+            {courseMaterialTypeOptions.map((option) => (
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                aria-label={option.label}
+                className={ACTIVE_TOGGLE_CLASSES}
+              >
+                {courseMaterialTypePillLabels[option.value]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={2}
+            value={[activeSort]}
+            onValueChange={(next) => {
+              const selected = next[0]
+              const match = SORT_OPTIONS.find(
+                (option) => option.value === selected
+              )
+              if (!match) return
+              setFilters((prev) => ({
+                ...prev,
+                sort: match.value,
+              }))
+            }}
+            className="flex flex-wrap"
+            aria-label="Sort course materials"
+            data-testid="course-material-sort-filters"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <ToggleGroupItem
+                key={option.value}
+                value={option.value}
+                aria-label={option.label}
+                className={ACTIVE_TOGGLE_CLASSES}
+              >
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resetFilters}
+            data-testid="reset-filters-button"
+          >
+            <RotateCcw data-icon="inline-start" />
+            Reset
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+          <UniversityCombobox
+            universities={universities}
+            value={filters.universityId}
+            onChange={(nextUniversityId) =>
+              setFilters((prev) => ({
+                ...prev,
+                universityId: nextUniversityId,
+                departmentId: null,
+                courseId: null,
+              }))
+            }
+          />
+          <CourseCombobox
+            universityId={filters.universityId}
+            departmentId={filters.departmentId}
+            value={filters.courseId}
+            onChange={(nextCourseId) =>
+              setFilters((prev) => ({
+                ...prev,
+                courseId: nextCourseId,
+              }))
+            }
+          />
+        </div>
+      </section>
 
       <section
         className="flex flex-col gap-4"
         aria-label="Course Materials"
         aria-busy={isLoading || isLoadingMore}
       >
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Updating…</p>
-        ) : null}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Search className="size-3.5 text-primary" />
+          {isLoading ? (
+            <p>Updating…</p>
+          ) : (
+            <p>
+              Showing{" "}
+              <strong className="font-semibold text-foreground">
+                {courseMaterials.length}
+              </strong>{" "}
+              {courseMaterials.length === 1
+                ? "course material"
+                : "course materials"}
+            </p>
+          )}
+        </div>
 
         {error ? (
           <p className="text-sm text-destructive" role="alert">
@@ -137,7 +267,7 @@ export function CourseMaterialCatalogClient({
           </p>
         ) : null}
 
-        {courseMaterials.length === 0 ? (
+        {courseMaterials.length === 0 && !isLoading ? (
           <div
             className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border px-6 py-10"
             data-testid="course-materials-empty-state"
@@ -159,7 +289,7 @@ export function CourseMaterialCatalogClient({
               </Button>
             ) : null}
           </div>
-        ) : (
+        ) : courseMaterials.length === 0 ? null : (
           <>
             <ul
               className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
@@ -195,129 +325,6 @@ export function CourseMaterialCatalogClient({
           </>
         )}
       </section>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/*  Filter bar: course-material-type tabs, sort pills & course picker */
-/* ------------------------------------------------------------------ */
-
-function CatalogFiltersBar({
-  universities,
-  courses,
-  filters,
-  onFiltersChange,
-}: {
-  universities: University[]
-  courses: Course[]
-  filters: CourseMaterialFilters
-  onFiltersChange: (filters: CourseMaterialFilters) => void
-}) {
-  const activeType = filters.courseMaterialType
-  const typeValue = activeType ? [activeType] : [ALL_TYPE_KEY]
-  const activeSort = filters.sort ?? "newest"
-
-  return (
-    <div
-      className="flex flex-col gap-3"
-      role="search"
-      aria-label="Filter course materials"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Course Material Type tabs with "All" */}
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={2}
-          value={typeValue}
-          onValueChange={(next) => {
-            const selected = next[0]
-            if (!selected || selected === ALL_TYPE_KEY) {
-              onFiltersChange({
-                ...filters,
-                courseMaterialType: null,
-              })
-            } else {
-              const match = courseMaterialTypeOptions.find(
-                (option) => option.value === selected
-              )
-              onFiltersChange({
-                ...filters,
-                courseMaterialType: match?.value ?? null,
-              })
-            }
-          }}
-          className="flex flex-wrap"
-          aria-label="Filter by course material type"
-        >
-          <ToggleGroupItem
-            value={ALL_TYPE_KEY}
-            aria-label="All types"
-            className={ACTIVE_TOGGLE_CLASSES}
-          >
-            All
-          </ToggleGroupItem>
-          {courseMaterialTypeOptions.map((option) => (
-            <ToggleGroupItem
-              key={option.value}
-              value={option.value}
-              aria-label={option.label}
-              className={ACTIVE_TOGGLE_CLASSES}
-            >
-              {courseMaterialTypePillLabels[option.value]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-
-        {/* Sort pills */}
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={2}
-          value={[activeSort]}
-          onValueChange={(next) => {
-            const selected = next[0]
-            const match = SORT_OPTIONS.find(
-              (option) => option.value === selected
-            )
-            if (!match) return
-            onFiltersChange({
-              ...filters,
-              sort: match.value,
-            })
-          }}
-          className="flex flex-wrap"
-          aria-label="Sort course materials"
-          data-testid="course-material-sort-filters"
-        >
-          {SORT_OPTIONS.map((option) => (
-            <ToggleGroupItem
-              key={option.value}
-              value={option.value}
-              aria-label={option.label}
-              className={ACTIVE_TOGGLE_CLASSES}
-            >
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-
-      {/* Shared Filter by course dropdown */}
-      <CourseFilterDropdown
-        universities={universities}
-        courses={courses}
-        selectedUniversityId={filters.universityId}
-        selectedCourseId={filters.courseId}
-        onFilterChange={({ universityId, courseId }) =>
-          onFiltersChange({
-            ...filters,
-            universityId,
-            courseId,
-          })
-        }
-      />
     </div>
   )
 }

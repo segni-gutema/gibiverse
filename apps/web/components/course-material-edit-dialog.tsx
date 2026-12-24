@@ -25,7 +25,6 @@ import {
   COURSE_MATERIAL_TYPES,
   academicPeriodOptions,
   courseMaterialTypeOptions,
-  type Course,
   type CourseMaterialType,
   type University,
 } from "@gibiverse/shared/types"
@@ -75,7 +74,6 @@ export function CourseMaterialEditDialog({
   const [universities, setUniversities] = React.useState<University[] | null>(
     null
   )
-  const [courses, setCourses] = React.useState<Course[] | null>(null)
   const [optionsError, setOptionsError] = React.useState(false)
   const [loadAttempt, setLoadAttempt] = React.useState(0)
 
@@ -114,34 +112,25 @@ export function CourseMaterialEditDialog({
     ]
   }, [courseMaterial.academicPeriod])
 
-  const optionsReady =
-    universities !== null && courses !== null && !optionsError
-  const isLoadingOptions =
-    open && !optionsError && (universities === null || courses === null)
+  const optionsReady = universities !== null && !optionsError
+  const isLoadingOptions = open && !optionsError && universities === null
 
   React.useEffect(() => {
     if (!open) return
-    if (universities !== null && courses !== null) return
+    if (universities !== null) return
     if (optionsError) return
 
     let cancelled = false
 
     async function loadOptions() {
       try {
-        const [universitiesRes, coursesRes] = await Promise.all([
-          client.api.universities.$get(),
-          client.api.courses.$get({ query: {} }),
-        ])
-        if (!universitiesRes.ok || !coursesRes.ok) {
-          throw new Error("Could not load courses")
+        const universitiesRes = await client.api.universities.$get()
+        if (!universitiesRes.ok) {
+          throw new Error("Could not load universities")
         }
-        const [universityData, courseData] = await Promise.all([
-          universitiesRes.json(),
-          coursesRes.json(),
-        ])
+        const universityData = await universitiesRes.json()
         if (!cancelled) {
           setUniversities(universityData)
-          setCourses(courseData)
           setOptionsError(false)
         }
       } catch {
@@ -155,7 +144,7 @@ export function CourseMaterialEditDialog({
     return () => {
       cancelled = true
     }
-  }, [open, universities, courses, optionsError, loadAttempt])
+  }, [open, universities, optionsError, loadAttempt])
 
   function handleOpenChange(next: boolean) {
     if (!next) {
@@ -228,7 +217,6 @@ export function CourseMaterialEditDialog({
 
           <CoursePicker
             universities={universities ?? []}
-            courses={courses ?? []}
             universityId={universityId}
             courseId={courseId}
             onUniversityChange={(next) => {
@@ -241,7 +229,7 @@ export function CourseMaterialEditDialog({
 
           {isLoadingOptions ? (
             <p className="text-xs text-muted-foreground">
-              Loading universities and courses…
+              Loading universities…
             </p>
           ) : null}
 
@@ -250,7 +238,7 @@ export function CourseMaterialEditDialog({
               role="alert"
               className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
-              <span>Could not load universities and courses.</span>
+              <span>Could not load universities.</span>
               <Button
                 type="button"
                 variant="outline"

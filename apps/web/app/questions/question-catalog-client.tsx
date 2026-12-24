@@ -1,17 +1,19 @@
 "use client"
 
 import * as React from "react"
+import { RotateCcw } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { Toggle } from "@gibiverse/ui/components/toggle"
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@gibiverse/ui/components/toggle-group"
-import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { QuestionCard } from "@/components/question-card"
+import { UniversityCombobox } from "@/components/university-combobox"
+import { CourseCombobox } from "@/components/course-combobox"
 import { useKeysetCatalog } from "@/hooks/use-keyset-catalog"
 import { client } from "@gibiverse/api-client"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import {
   isDefaultQuestionFilters,
@@ -37,14 +39,12 @@ const DEFAULT_FILTERS: QuestionCatalogFilters = {
 
 export function QuestionCatalogClient({
   universities,
-  courses,
   initialQuestions,
   initialNextCursor = null,
   initialHasMore = false,
   initialFilters = DEFAULT_FILTERS,
 }: {
   universities: University[]
-  courses: Course[]
   initialQuestions: CatalogQuestion[]
   initialNextCursor?: string | null
   initialHasMore?: boolean
@@ -61,7 +61,6 @@ export function QuestionCatalogClient({
     setFilters,
     resetFilters,
     loadMore,
-    hasActiveFilters,
   } = useKeysetCatalog<CatalogQuestion, QuestionCatalogFilters>({
     initialPage: {
       items: initialQuestions,
@@ -111,9 +110,10 @@ export function QuestionCatalogClient({
     <div className="flex flex-col gap-6">
       <section
         className="flex flex-col gap-3"
-        aria-labelledby="filters-heading"
+        role="search"
+        aria-label="Filter questions"
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             variant="outline"
             size="sm"
@@ -157,16 +157,39 @@ export function QuestionCatalogClient({
             Unanswered
           </Toggle>
 
-          <CourseFilterDropdown
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resetFilters}
+            data-testid="reset-filters-button"
+          >
+            <RotateCcw data-icon="inline-start" />
+            Reset
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+          <UniversityCombobox
             universities={universities}
-            courses={courses}
-            selectedUniversityId={filters.universityId}
-            selectedCourseId={filters.courseId}
-            onFilterChange={({ universityId, courseId }) =>
+            value={filters.universityId}
+            onChange={(nextUniversityId) =>
               setFilters((prev) => ({
                 ...prev,
-                universityId,
-                courseId,
+                universityId: nextUniversityId,
+                departmentId: null,
+                courseId: null,
+              }))
+            }
+          />
+          <CourseCombobox
+            universityId={filters.universityId}
+            departmentId={filters.departmentId}
+            value={filters.courseId}
+            onChange={(nextCourseId) =>
+              setFilters((prev) => ({
+                ...prev,
+                courseId: nextCourseId,
               }))
             }
           />
@@ -190,7 +213,7 @@ export function QuestionCatalogClient({
           </p>
         ) : null}
 
-        {questions.length === 0 ? (
+        {questions.length === 0 && !isLoading ? (
           <div
             className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border px-6 py-10"
             data-testid="questions-empty-state"
@@ -201,7 +224,7 @@ export function QuestionCatalogClient({
             <p className="max-w-md text-sm text-muted-foreground">
               {emptyState.description}
             </p>
-            {hasActiveFilters ? (
+            {!isDefaultQuestionFilters(filters) ? (
               <Button
                 type="button"
                 variant="outline"
@@ -212,27 +235,22 @@ export function QuestionCatalogClient({
               </Button>
             ) : null}
           </div>
-        ) : (
+        ) : questions.length === 0 ? null : (
           <>
             <ul
               className="flex max-w-4xl flex-col gap-4"
               data-testid="questions-grid"
             >
-              {questions.map((question) => {
-                const course = courses?.find((c) => c.id === question.courseId)
-                const universityName = course
-                  ? universities?.find((u) => u.id === course.universityId)
-                      ?.name
-                  : null
-                return (
-                  <li key={question.id}>
-                    <QuestionCard
-                      question={question}
-                      universityName={universityName}
-                    />
-                  </li>
-                )
-              })}
+              {questions.map((question) => (
+                <li key={question.id}>
+                  <QuestionCard
+                    question={{
+                      ...question,
+                      authorName: question.studentName,
+                    }}
+                  />
+                </li>
+              ))}
             </ul>
 
             {loadMoreError ? (

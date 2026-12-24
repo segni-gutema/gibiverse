@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Upload } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { UploadCourseMaterialWizard } from "@/components/upload-course-material-wizard"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import { useSession } from "@/lib/auth-client"
 import {
   getUploadSignInHref,
@@ -14,7 +14,6 @@ import {
 
 export type UploadCourseMaterialButtonProps = {
   universities: University[]
-  courses: Course[]
   /** When true, open the wizard immediately (authenticated deep link). */
   autoOpen?: boolean
   initialCourseId?: string
@@ -23,7 +22,6 @@ export type UploadCourseMaterialButtonProps = {
 
 export function UploadCourseMaterialButton({
   universities,
-  courses,
   autoOpen = false,
   initialCourseId,
   initialUniversityId,
@@ -58,7 +56,6 @@ export function UploadCourseMaterialButton({
         open={open}
         onOpenChange={setUserOpen}
         universities={universities}
-        courses={courses}
         initialCourseId={initialCourseId}
         initialUniversityId={initialUniversityId}
       />

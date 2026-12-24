@@ -6,7 +6,7 @@ import { CourseMaterialCatalogClient } from "../../app/course-materials/course-m
 import { QuestionCatalogClient } from "../../app/questions/question-catalog-client.js"
 import type { CatalogCourseMaterial } from "../../app/course-materials/presentation.js"
 import type { CatalogQuestion } from "../../app/questions/presentation.js"
-import { SAMPLE_COURSES, SAMPLE_UNIVERSITIES } from "../fixtures.js"
+import { SAMPLE_UNIVERSITIES } from "../fixtures.js"
 import { createDeferred, server, setupMswServer } from "./msw-server.js"
 
 setupMswServer(
@@ -87,7 +87,6 @@ describe("CourseMaterialCatalogClient (MSW keyset pagination, filtering & URL sy
     render(
       <CourseMaterialCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseMaterials={INITIAL_MATERIALS}
       />
     )
@@ -129,7 +128,6 @@ describe("CourseMaterialCatalogClient (MSW keyset pagination, filtering & URL sy
     render(
       <CourseMaterialCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseMaterials={INITIAL_MATERIALS}
         initialNextCursor="cursor-page-2"
         initialHasMore={true}
@@ -160,7 +158,6 @@ describe("CourseMaterialCatalogClient (MSW keyset pagination, filtering & URL sy
     render(
       <CourseMaterialCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseMaterials={INITIAL_MATERIALS}
       />
     )
@@ -199,7 +196,6 @@ describe("QuestionCatalogClient (MSW keyset pagination, unanswered toggle & erro
     render(
       <QuestionCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialQuestions={INITIAL_QUESTIONS}
       />
     )
@@ -248,7 +244,6 @@ describe("QuestionCatalogClient (MSW keyset pagination, unanswered toggle & erro
     render(
       <QuestionCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialQuestions={INITIAL_QUESTIONS}
         initialNextCursor="q-cursor-2"
         initialHasMore={true}

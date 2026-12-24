@@ -8,7 +8,6 @@ import {
 import {
   courseMaterialTypeSchema,
   searchSortSchema,
-  type Course,
   type Department,
   type University,
 } from "@gibiverse/shared/types"
@@ -77,15 +76,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   let data: SearchResponse = emptySearchResponse(type)
   let universities: University[] = []
   let departments: Department[] = []
-  let courses: Course[] = []
   let searchFailed = false
 
   try {
     const client = await getServerClient()
-    const [univRes, deptRes, courseRes, searchRes] = await Promise.all([
+    const [univRes, deptRes, searchRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
       client.api.departments.$get({ query: {} }).catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
       query
         ? client.api.search
             .$get({
@@ -107,16 +104,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         : Promise.resolve(null),
     ])
 
-    const [parsedUniversities, parsedDepartments, parsedCourses] =
-      await Promise.all([
-        readJsonArrayOrEmpty<University>(univRes),
-        readJsonArrayOrEmpty<Department>(deptRes),
-        readJsonArrayOrEmpty<Course>(courseRes),
-      ])
+    const [parsedUniversities, parsedDepartments] = await Promise.all([
+      readJsonArrayOrEmpty<University>(univRes),
+      readJsonArrayOrEmpty<Department>(deptRes),
+    ])
 
     universities = parsedUniversities
     departments = parsedDepartments
-    courses = parsedCourses
 
     if (query) {
       const parsedSearch = await readJsonObjectStrict<SearchResponse>(searchRes)
@@ -163,7 +157,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           initialFilters={initialFilters}
           universities={universities}
           departments={departments}
-          courses={courses}
         />
       )}
     </div>

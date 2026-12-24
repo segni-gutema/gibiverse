@@ -11,6 +11,7 @@ export interface QuestionCardItem {
   title: string
   body?: string | null
   authorName?: string | null
+  studentName?: string | null
   author?: { name?: string | null } | null
   universityName?: string | null
   courseId?: string
@@ -35,7 +36,11 @@ export function QuestionCard({
 }) {
   const universityName = universityNameProp ?? question.universityName ?? null
   const courseCode = question.course?.code ?? question.courseCode ?? ""
-  const authorName = question.author?.name ?? question.authorName ?? "Anonymous"
+  const authorName =
+    question.author?.name ??
+    question.authorName ??
+    question.studentName ??
+    "Anonymous"
   const createdAtStr =
     typeof question.createdAt === "string"
       ? question.createdAt

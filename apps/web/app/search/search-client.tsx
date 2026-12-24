@@ -9,47 +9,34 @@ import {
   SlidersHorizontal,
   RotateCcw,
   GraduationCap,
-  ArrowUpDown,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  X,
 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { Input } from "@gibiverse/ui/components/input"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@gibiverse/ui/components/select"
+import { Toggle } from "@gibiverse/ui/components/toggle"
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@gibiverse/ui/components/toggle-group"
 import { client } from "@gibiverse/api-client"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
-import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { CourseMaterialCard } from "@/components/course-material-card"
 import { QuestionCard } from "@/components/question-card"
 import { CourseCard } from "@/components/course-card"
-import type { Course, Department, University } from "@gibiverse/shared/types"
-import {
-  getAvailableDepartments,
-  isDepartmentCompatibleWithUniversity,
-  type CourseSortOption,
-} from "@/app/courses/presentation"
+import { UniversityCombobox } from "@/components/university-combobox"
+import { DepartmentCombobox } from "@/components/department-combobox"
+import { CourseCombobox } from "@/components/course-combobox"
+import type { Department, University } from "@gibiverse/shared/types"
 import {
   courseMaterialTypeOptions,
   courseMaterialTypePillLabels,
   SEARCH_QUERY_MAX_LENGTH,
   type CourseMaterialType,
   type OffsetPagination,
-  type SearchSort,
 } from "@gibiverse/shared/types"
 import {
   ALL_TAB_PREVIEW_LIMIT,
@@ -67,7 +54,6 @@ import {
   type SearchType,
 } from "./presentation"
 
-const ALL_OPTION = "all"
 const ALL_MATERIAL_TYPE = "__all_types__"
 
 type QuestionSearchSort = "relevance" | "newest" | "oldest"
@@ -78,7 +64,14 @@ const QUESTION_SORT_OPTIONS: { value: QuestionSearchSort; label: string }[] = [
   { value: "oldest", label: "Oldest" },
 ]
 
-type CourseSearchSort = "relevance" | CourseSortOption
+type CourseSearchSort = "relevance" | "code-asc" | "materials-desc" | "qa-desc"
+
+const COURSE_SORT_OPTIONS: { value: CourseSearchSort; label: string }[] = [
+  { value: "relevance", label: "Relevance" },
+  { value: "code-asc", label: "Code A–Z" },
+  { value: "materials-desc", label: "Most Materials" },
+  { value: "qa-desc", label: "Most Q&A" },
+]
 
 interface SearchClientProps {
   initialQuery: string
@@ -87,7 +80,6 @@ interface SearchClientProps {
   initialFilters?: SearchFilterParams
   universities?: University[]
   departments?: Department[]
-  courses?: Course[]
 }
 
 export function SearchClient({
@@ -97,7 +89,6 @@ export function SearchClient({
   initialFilters,
   universities = [],
   departments = [],
-  courses = [],
 }: SearchClientProps) {
   const router = useRouter()
   const [queryInput, setQueryInput] = React.useState(initialQuery)
@@ -162,18 +153,18 @@ export function SearchClient({
       : "relevance"
 
   const [courseFilters, setCourseFilters] = React.useState<{
-    universityId: string
-    departmentId: string
+    universityId: string | null
+    departmentId: string | null
     sort: CourseSearchSort
   }>({
     universityId:
       initialType === "courses" && initialFilters?.universityId
         ? initialFilters.universityId
-        : ALL_OPTION,
+        : null,
     departmentId:
       initialType === "courses" && initialFilters?.departmentId
         ? initialFilters.departmentId
-        : ALL_OPTION,
+        : null,
     sort: initialCourseSort,
   })
 
@@ -210,8 +201,8 @@ export function SearchClient({
       courseId: null,
     })
     setCourseFilters({
-      universityId: ALL_OPTION,
-      departmentId: ALL_OPTION,
+      universityId: null,
+      departmentId: null,
       sort: "relevance",
     })
   }
@@ -307,14 +298,8 @@ export function SearchClient({
     }
     if (activeTab === "courses") {
       return {
-        universityId:
-          courseFilters.universityId !== ALL_OPTION
-            ? courseFilters.universityId
-            : null,
-        departmentId:
-          courseFilters.departmentId !== ALL_OPTION
-            ? courseFilters.departmentId
-            : null,
+        universityId: courseFilters.universityId,
+        departmentId: courseFilters.departmentId,
         sort: courseFilters.sort !== "relevance" ? courseFilters.sort : null,
       }
     }
@@ -392,60 +377,34 @@ export function SearchClient({
   )
 
   // --- Courses Filter Handlers ---
-  const availableCourseDepartments = React.useMemo(() => {
-    return getAvailableDepartments(departments, courseFilters.universityId)
-  }, [departments, courseFilters.universityId])
-
   const updateCourseFilters = async (next: Partial<typeof courseFilters>) => {
     const updated = { ...courseFilters, ...next }
-    if (
-      next.universityId !== undefined &&
-      updated.departmentId !== ALL_OPTION &&
-      !isDepartmentCompatibleWithUniversity(
-        departments,
-        updated.departmentId,
-        updated.universityId
-      )
-    ) {
-      updated.departmentId = ALL_OPTION
+    if (next.universityId !== undefined && next.departmentId === undefined) {
+      updated.departmentId = null
     }
     setCourseFilters(updated)
     await applyTabSearch("courses", {
-      universityId:
-        updated.universityId !== ALL_OPTION ? updated.universityId : null,
-      departmentId:
-        updated.departmentId !== ALL_OPTION ? updated.departmentId : null,
-      sort: updated.sort !== "relevance" ? (updated.sort as SearchSort) : null,
+      universityId: updated.universityId,
+      departmentId: updated.departmentId,
+      sort: updated.sort !== "relevance" ? updated.sort : null,
       page: 1,
     })
   }
 
   const handleResetCourseFilters = async () => {
     setCourseFilters({
-      universityId: ALL_OPTION,
-      departmentId: ALL_OPTION,
+      universityId: null,
+      departmentId: null,
       sort: "relevance",
     })
     await applyTabSearch("courses", { page: 1 })
   }
 
   const hasActiveCourseFilters = Boolean(
-    courseFilters.universityId !== ALL_OPTION ||
-    courseFilters.departmentId !== ALL_OPTION ||
+    courseFilters.universityId ||
+    courseFilters.departmentId ||
     courseFilters.sort !== "relevance"
   )
-
-  const selectedCourseUniName =
-    courseFilters.universityId !== ALL_OPTION
-      ? (universities.find((u) => u.id === courseFilters.universityId)?.name ??
-        null)
-      : null
-
-  const selectedCourseDeptName =
-    courseFilters.departmentId !== ALL_OPTION
-      ? (departments.find((d) => d.id === courseFilters.departmentId)?.name ??
-        null)
-      : null
 
   const emptyState = getSearchEmptyState(
     results.query,
@@ -549,9 +508,10 @@ export function SearchClient({
       {activeTab === "course-materials" && (
         <section
           className="flex flex-col gap-3"
+          role="search"
           aria-label="Filter course materials"
         >
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <ToggleGroup
               variant="outline"
               size="sm"
@@ -560,12 +520,12 @@ export function SearchClient({
               onValueChange={(next) => {
                 const selected = next[0]
                 if (!selected || selected === ALL_MATERIAL_TYPE) {
-                  updateMaterialFilters({ courseMaterialType: null })
+                  void updateMaterialFilters({ courseMaterialType: null })
                 } else {
                   const match = courseMaterialTypeOptions.find(
                     (option) => option.value === selected
                   )
-                  updateMaterialFilters({
+                  void updateMaterialFilters({
                     courseMaterialType: match?.value ?? null,
                   })
                 }
@@ -592,13 +552,34 @@ export function SearchClient({
               ))}
             </ToggleGroup>
 
-            <CourseFilterDropdown
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleResetMaterialFilters()}
+              data-testid="reset-filters-button"
+            >
+              <RotateCcw data-icon="inline-start" />
+              Reset
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+            <UniversityCombobox
               universities={universities}
-              courses={courses}
-              selectedUniversityId={materialFilters.universityId}
-              selectedCourseId={materialFilters.courseId}
-              onFilterChange={({ universityId, courseId }) =>
-                updateMaterialFilters({ universityId, courseId })
+              value={materialFilters.universityId}
+              onChange={(nextUniversityId) =>
+                void updateMaterialFilters({
+                  universityId: nextUniversityId,
+                  courseId: null,
+                })
+              }
+            />
+            <CourseCombobox
+              universityId={materialFilters.universityId}
+              value={materialFilters.courseId}
+              onChange={(nextCourseId) =>
+                void updateMaterialFilters({ courseId: nextCourseId })
               }
             />
           </div>
@@ -619,8 +600,12 @@ export function SearchClient({
 
       {/* 2. Questions Filters (mirrors /questions) */}
       {activeTab === "questions" && (
-        <section className="flex flex-col gap-3" aria-label="Filter questions">
-          <div className="flex flex-wrap items-center gap-3">
+        <section
+          className="flex flex-col gap-3"
+          role="search"
+          aria-label="Filter questions"
+        >
+          <div className="flex flex-wrap items-center gap-2">
             <ToggleGroup
               variant="outline"
               size="sm"
@@ -632,7 +617,7 @@ export function SearchClient({
                   (option) => option.value === selected
                 )
                 if (!match) return
-                updateQuestionFilters({ sort: match.value })
+                void updateQuestionFilters({ sort: match.value })
               }}
               className="flex max-w-full flex-wrap"
               aria-label="Sort questions"
@@ -649,35 +634,48 @@ export function SearchClient({
               ))}
             </ToggleGroup>
 
-            <ToggleGroup
+            <Toggle
               variant="outline"
               size="sm"
-              spacing={2}
-              value={questionFilters.unanswered ? ["unanswered"] : []}
-              onValueChange={(next) => {
-                updateQuestionFilters({
-                  unanswered: next.includes("unanswered"),
-                })
-              }}
-              aria-label="Filter unanswered questions"
+              pressed={questionFilters.unanswered}
+              onPressedChange={(pressed) =>
+                void updateQuestionFilters({ unanswered: pressed })
+              }
+              aria-label="Unanswered"
+              data-testid="search-unanswered-toggle"
+              className={ACTIVE_TOGGLE_CLASSES}
             >
-              <ToggleGroupItem
-                value="unanswered"
-                aria-label="Unanswered"
-                data-testid="search-unanswered-toggle"
-                className={ACTIVE_TOGGLE_CLASSES}
-              >
-                Unanswered
-              </ToggleGroupItem>
-            </ToggleGroup>
+              Unanswered
+            </Toggle>
 
-            <CourseFilterDropdown
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleResetQuestionFilters()}
+              data-testid="reset-filters-button"
+            >
+              <RotateCcw data-icon="inline-start" />
+              Reset
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+            <UniversityCombobox
               universities={universities}
-              courses={courses}
-              selectedUniversityId={questionFilters.universityId}
-              selectedCourseId={questionFilters.courseId}
-              onFilterChange={({ universityId, courseId }) =>
-                updateQuestionFilters({ universityId, courseId })
+              value={questionFilters.universityId}
+              onChange={(nextUniversityId) =>
+                void updateQuestionFilters({
+                  universityId: nextUniversityId,
+                  courseId: null,
+                })
+              }
+            />
+            <CourseCombobox
+              universityId={questionFilters.universityId}
+              value={questionFilters.courseId}
+              onChange={(nextCourseId) =>
+                void updateQuestionFilters({ courseId: nextCourseId })
               }
             />
           </div>
@@ -699,210 +697,84 @@ export function SearchClient({
       {/* 3. Courses Filters (mirrors /courses) */}
       {activeTab === "courses" && (
         <section
-          className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5"
-          aria-label="Course Filters"
+          className="flex flex-col gap-3"
+          role="search"
+          aria-label="Filter courses"
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {/* University Picker */}
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="course-university-select"
-                className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
-              >
-                <GraduationCap className="size-3.5 text-primary" />
-                <span>University</span>
-              </label>
-              <Select
-                value={courseFilters.universityId}
-                onValueChange={(val) =>
-                  updateCourseFilters({ universityId: val ?? ALL_OPTION })
-                }
-              >
-                <SelectTrigger
-                  id="course-university-select"
-                  className="w-full"
-                  data-testid="search-university-select"
+          <div className="flex flex-wrap items-center gap-2">
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={2}
+              value={[courseFilters.sort]}
+              onValueChange={(next) => {
+                const selected = next[0] as CourseSearchSort | undefined
+                const match = COURSE_SORT_OPTIONS.find(
+                  (option) => option.value === selected
+                )
+                if (!match) return
+                void updateCourseFilters({ sort: match.value })
+              }}
+              className="flex max-w-full flex-wrap"
+              aria-label="Sort courses"
+              data-testid="search-course-sort-filters"
+            >
+              {COURSE_SORT_OPTIONS.map((option) => (
+                <ToggleGroupItem
+                  key={option.value}
+                  value={option.value}
+                  aria-label={option.label}
+                  className={ACTIVE_TOGGLE_CLASSES}
                 >
-                  <div className="flex items-center gap-2 truncate">
-                    <GraduationCap className="size-3.5 shrink-0 text-muted-foreground/70" />
-                    <SelectValue placeholder="All Universities" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_OPTION}>All Universities</SelectItem>
-                    {universities.map((uni) => (
-                      <SelectItem key={uni.id} value={uni.id}>
-                        {uni.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
 
-            {/* Cascading Department Picker */}
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="course-department-select"
-                className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
-              >
-                <BookOpen className="size-3.5 text-primary" />
-                <span>Department</span>
-                {selectedCourseUniName ? (
-                  <span className="text-[10px] font-normal text-muted-foreground">
-                    (filtered)
-                  </span>
-                ) : null}
-              </label>
-              <Select
-                value={courseFilters.departmentId}
-                onValueChange={(val) =>
-                  updateCourseFilters({ departmentId: val ?? ALL_OPTION })
-                }
-              >
-                <SelectTrigger
-                  id="course-department-select"
-                  className="w-full"
-                  data-testid="search-department-select"
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <BookOpen className="size-3.5 shrink-0 text-muted-foreground/70" />
-                    <SelectValue placeholder="All Departments" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_OPTION}>All Departments</SelectItem>
-                    {availableCourseDepartments.map((dept) => (
-                      <SelectItem key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Sort By Dropdown */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="course-sort-select"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80"
-                >
-                  <ArrowUpDown className="size-3.5 text-primary" />
-                  <span>Sort By</span>
-                </label>
-                {hasActiveCourseFilters ? (
-                  <button
-                    type="button"
-                    onClick={handleResetCourseFilters}
-                    className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                  >
-                    <RotateCcw className="size-3" />
-                    <span>Reset</span>
-                  </button>
-                ) : null}
-              </div>
-              <Select
-                value={courseFilters.sort}
-                onValueChange={(val) =>
-                  updateCourseFilters({
-                    sort: (val as CourseSearchSort) ?? "relevance",
-                  })
-                }
-              >
-                <SelectTrigger
-                  id="course-sort-select"
-                  className="w-full"
-                  data-testid="search-course-sort-select"
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground/70" />
-                    <SelectValue placeholder="Sort by" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="relevance">Relevance</SelectItem>
-                    <SelectItem value="code-asc">Code (A–Z)</SelectItem>
-                    <SelectItem value="materials-desc">
-                      Most Materials
-                    </SelectItem>
-                    <SelectItem value="qa-desc">Most Active Q&amp;A</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleResetCourseFilters()}
+              data-testid="reset-filters-button"
+            >
+              <RotateCcw data-icon="inline-start" />
+              Reset
+            </Button>
           </div>
 
-          {/* Results Info & Active Filter Badges */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-2">
-              <span>
-                Showing{" "}
-                <strong className="font-semibold text-foreground">
-                  {results.courses?.length ?? 0}
-                </strong>{" "}
-                {displayedCounts
-                  ? `of ${formatSearchCount(displayedCounts.courses)} courses`
-                  : "courses"}
-              </span>
-
-              {selectedCourseUniName ? (
-                <Badge
-                  variant="secondary"
-                  className="flex items-center gap-1 text-[11px] font-normal"
-                >
-                  <GraduationCap className="size-3 text-primary" />
-                  <span>Uni: {selectedCourseUniName}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateCourseFilters({ universityId: ALL_OPTION })
-                    }
-                    className="ml-0.5 rounded hover:text-foreground"
-                    aria-label="Remove university filter"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </Badge>
-              ) : null}
-
-              {selectedCourseDeptName ? (
-                <Badge
-                  variant="secondary"
-                  className="flex items-center gap-1 text-[11px] font-normal"
-                >
-                  <BookOpen className="size-3 text-primary" />
-                  <span>Dept: {selectedCourseDeptName}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateCourseFilters({ departmentId: ALL_OPTION })
-                    }
-                    className="ml-0.5 rounded hover:text-foreground"
-                    aria-label="Remove department filter"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </Badge>
-              ) : null}
-            </div>
-
-            {hasActiveCourseFilters ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleResetCourseFilters}
-                className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="mr-1 size-3" />
-                Clear all
-              </Button>
-            ) : null}
+          <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+            <UniversityCombobox
+              universities={universities}
+              value={courseFilters.universityId}
+              onChange={(nextUniversityId) =>
+                void updateCourseFilters({
+                  universityId: nextUniversityId,
+                  departmentId: null,
+                })
+              }
+            />
+            <DepartmentCombobox
+              departments={departments}
+              universityId={courseFilters.universityId}
+              value={courseFilters.departmentId}
+              onChange={(nextDepartmentId) =>
+                void updateCourseFilters({ departmentId: nextDepartmentId })
+              }
+            />
           </div>
+
+          {hasActiveCourseFilters && (
+            <div className="text-xs text-muted-foreground">
+              Showing{" "}
+              <strong className="font-semibold text-foreground">
+                {results.courses?.length ?? 0}
+              </strong>{" "}
+              {displayedCounts
+                ? `of ${formatSearchCount(displayedCounts.courses)} courses`
+                : "courses"}
+            </div>
+          )}
         </section>
       )}
 

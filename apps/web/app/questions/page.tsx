@@ -8,7 +8,7 @@ import {
 } from "@/lib/server-api-client"
 import { QuestionCatalogClient } from "./question-catalog-client"
 import { parseQuestionSearchParams, type CatalogQuestion } from "./presentation"
-import type { Course, KeysetPage, University } from "@gibiverse/shared/types"
+import type { KeysetPage, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
@@ -22,7 +22,6 @@ export default async function QuestionsPage({
   )
 
   let universities: University[] = []
-  let courses: Course[] = []
   let initialPage: KeysetPage<CatalogQuestion> = {
     items: [],
     nextCursor: null,
@@ -32,9 +31,8 @@ export default async function QuestionsPage({
 
   try {
     const client = await getServerClient()
-    const [univRes, courseRes, questionsRes] = await Promise.all([
+    const [univRes, questionsRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
       client.api.questions
         .$get({
           query: {
@@ -48,15 +46,12 @@ export default async function QuestionsPage({
         .catch(() => null),
     ])
 
-    const [parsedUniversities, parsedCourses, parsedQuestions] =
-      await Promise.all([
-        readJsonArrayOrEmpty<University>(univRes),
-        readJsonArrayOrEmpty<Course>(courseRes),
-        readKeysetPageStrict<CatalogQuestion>(questionsRes),
-      ])
+    const [parsedUniversities, parsedQuestions] = await Promise.all([
+      readJsonArrayOrEmpty<University>(univRes),
+      readKeysetPageStrict<CatalogQuestion>(questionsRes),
+    ])
 
     universities = parsedUniversities
-    courses = parsedCourses
     initialPage = parsedQuestions.data
     questionsFailed = parsedQuestions.failed
   } catch {
@@ -79,7 +74,7 @@ export default async function QuestionsPage({
             </p>
           </div>
         </div>
-        <AskQuestionButton universities={universities} courses={courses} />
+        <AskQuestionButton universities={universities} />
       </div>
 
       {questionsFailed ? (
@@ -92,7 +87,6 @@ export default async function QuestionsPage({
       ) : (
         <QuestionCatalogClient
           universities={universities}
-          courses={courses}
           initialQuestions={initialPage.items}
           initialNextCursor={initialPage.nextCursor}
           initialHasMore={initialPage.hasMore}

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 import { MAX_FILE_SIZE_BYTES } from "@gibiverse/shared/types"
 import { UploadCourseMaterialWizard } from "../../components/upload-course-material-wizard.js"
 import { uploadCourseMaterial } from "../../lib/upload-course-material.js"
-import { SAMPLE_COURSES, SAMPLE_UNIVERSITIES } from "../fixtures.js"
+import { SAMPLE_UNIVERSITIES } from "../fixtures.js"
 import { createDeferred, server, setupMswServer } from "./msw-server.js"
 
 const routerMock = {
@@ -112,7 +112,6 @@ describe("UploadCourseMaterialWizard (MSW presigned upload flow)", () => {
         open
         onOpenChange={onOpenChange}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -153,6 +152,77 @@ describe("UploadCourseMaterialWizard (MSW presigned upload flow)", () => {
     })
   })
 
+  test("step 2 uses University -> Course comboboxes without a Department picker", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const courseRequests: Array<{
+      universityId: string | null
+      pageSize: string | null
+    }> = []
+
+    server.use(
+      http.get("*/api/courses", ({ request }) => {
+        const params = new URL(request.url).searchParams
+        courseRequests.push({
+          universityId: params.get("universityId"),
+          pageSize: params.get("pageSize"),
+        })
+        return HttpResponse.json({
+          items: [
+            {
+              id: "course_cs101",
+              code: "CS101",
+              name: "Introduction to Computer Science",
+              universityId: "uni_aau",
+              universityName: "Addis Ababa University",
+              departmentId: "dept_cs",
+              departmentName: "Computer Science",
+              materialsCount: 0,
+              questionsCount: 0,
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+          totalPages: 1,
+          hasMore: false,
+        })
+      })
+    )
+
+    render(
+      <UploadCourseMaterialWizard
+        open
+        onOpenChange={vi.fn()}
+        universities={SAMPLE_UNIVERSITIES}
+      />
+    )
+
+    await advanceToStep2(user, createPdfFile("cascade-notes.pdf", 1024))
+
+    expect(screen.getByTestId("university-combobox")).toBeInTheDocument()
+    expect(screen.getByTestId("course-combobox")).toBeInTheDocument()
+    expect(screen.queryByTestId("department-combobox")).not.toBeInTheDocument()
+    expect(screen.getByTestId("course-combobox-trigger")).toBeDisabled()
+
+    await user.click(screen.getByTestId("university-combobox-trigger"))
+    await user.click(
+      await screen.findByTestId("university-combobox-option-uni_aau")
+    )
+    expect(screen.getByTestId("course-combobox-trigger")).toBeEnabled()
+
+    await user.click(screen.getByTestId("course-combobox-trigger"))
+    await user.click(
+      await screen.findByTestId("course-combobox-option-course_cs101")
+    )
+    expect(courseRequests[0]).toEqual({
+      universityId: "uni_aau",
+      pageSize: "20",
+    })
+    expect(screen.getByTestId("course-combobox")).toHaveValue(
+      "CS101 — Introduction to Computer Science"
+    )
+  })
+
   test("rejects empty (0-byte), image, unsupported format, and oversized files before upload", async () => {
     const user = userEvent.setup()
     let intentCalls = 0
@@ -168,7 +238,6 @@ describe("UploadCourseMaterialWizard (MSW presigned upload flow)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -240,7 +309,6 @@ describe("UploadCourseMaterialWizard (MSW presigned upload flow)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -291,7 +359,6 @@ describe("UploadCourseMaterialWizard (MSW presigned upload flow)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )

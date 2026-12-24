@@ -81,13 +81,20 @@ describe("Academic module integration", () => {
     })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.data).toHaveLength(1)
-    expect(res.data[0]?.id).toBe(hierarchy.courseId)
-    expect(res.data[0]?.materialsCount).toBe(1)
-    expect(res.data[0]?.questionsCount).toBe(1)
+    expect(res.data).toMatchObject({
+      page: 1,
+      pageSize: 18,
+      total: 1,
+      totalPages: 1,
+      hasMore: false,
+    })
+    expect(res.data.items).toHaveLength(1)
+    expect(res.data.items[0]?.id).toBe(hierarchy.courseId)
+    expect(res.data.items[0]?.materialsCount).toBe(1)
+    expect(res.data.items[0]?.questionsCount).toBe(1)
   })
 
-  it("getCourseDetails returns course summary, materials, and questions", async () => {
+  it("getCourseDetails returns trimmed course summary metadata and counts", async () => {
     const scope = createTestScope("acad_mod_details")
     const hierarchy = await seedAcademicHierarchy({
       scope,
@@ -113,10 +120,12 @@ describe("Academic module integration", () => {
     expect(res.ok).toBe(true)
     if (!res.ok) return
     expect(res.data.id).toBe(hierarchy.courseId)
-    expect(res.data.materials).toHaveLength(1)
-    expect(res.data.materials[0]?.id).toBe(mat.id)
-    expect(res.data.questions).toHaveLength(1)
-    expect(res.data.questions[0]?.id).toBe(q.id)
+    expect(res.data.materialsCount).toBe(1)
+    expect(res.data.questionsCount).toBe(1)
+    expect("materials" in res.data).toBe(false)
+    expect("questions" in res.data).toBe(false)
+    expect(mat.id).toBeTruthy()
+    expect(q.id).toBeTruthy()
   })
 
   it("getCourseDetails returns not_found for unknown course", async () => {

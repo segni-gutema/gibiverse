@@ -17,13 +17,12 @@ import { Textarea } from "@gibiverse/ui/components/textarea"
 import { CoursePicker } from "@/components/course-picker"
 import { client } from "@gibiverse/api-client"
 import { askQuestionSchema } from "@gibiverse/shared/types"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 
 export type AskQuestionDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   universities: University[]
-  courses: Course[]
   initialCourseId?: string
   initialUniversityId?: string
 }
@@ -32,16 +31,11 @@ export function AskQuestionDialog({
   open,
   onOpenChange,
   universities,
-  courses,
   initialCourseId,
   initialUniversityId,
 }: AskQuestionDialogProps) {
   const router = useRouter()
-  const resolvedUnivId =
-    initialUniversityId ??
-    (initialCourseId
-      ? (courses.find((c) => c.id === initialCourseId)?.universityId ?? null)
-      : null)
+  const resolvedUnivId = initialUniversityId ?? null
 
   const [title, setTitle] = React.useState("")
   const [body, setBody] = React.useState("")
@@ -130,7 +124,6 @@ export function AskQuestionDialog({
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
           <CoursePicker
             universities={universities}
-            courses={courses}
             universityId={universityId}
             courseId={courseId}
             onUniversityChange={(next) => {

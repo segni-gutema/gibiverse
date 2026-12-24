@@ -79,7 +79,27 @@ function registerAcademicOptionHandlers() {
     }),
     http.get("*/api/courses", () => {
       courseRequests += 1
-      return HttpResponse.json(SAMPLE_COURSES)
+      return HttpResponse.json({
+        items: SAMPLE_COURSES,
+        page: 1,
+        pageSize: 20,
+        total: SAMPLE_COURSES.length,
+        totalPages: 1,
+        hasMore: false,
+      })
+    }),
+    http.get("*/api/courses/:id", ({ params }) => {
+      const match = SAMPLE_COURSES.find((course) => course.id === params.id)
+      if (!match) {
+        return HttpResponse.json({ error: "Not found" }, { status: 404 })
+      }
+      return HttpResponse.json({
+        ...match,
+        universityName: "Addis Ababa University",
+        departmentName: "Computer Science",
+        materialsCount: 0,
+        questionsCount: 0,
+      })
     })
   )
 
@@ -149,7 +169,7 @@ describe("Course Material author-only actions visibility", () => {
 
 describe("Course Material edit dialog (MSW PATCH flow)", () => {
   test("author edits metadata through Edit dialog without replacing the file", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup({ pointerEventsCheck: 0, delay: null })
     const options = registerAcademicOptionHandlers()
     let patchRequest: { url: string; method: string; body: unknown } | null =
       null
@@ -185,9 +205,11 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
 
     await waitFor(() => {
       expect(options.getUniversityRequests()).toBe(1)
-      expect(options.getCourseRequests()).toBe(1)
-      expect(screen.getByTestId("university-picker-trigger")).not.toBeDisabled()
+      expect(
+        screen.getByTestId("university-combobox-trigger")
+      ).not.toBeDisabled()
     })
+    expect(options.getCourseRequests()).toBe(0)
     expect(dialog).toHaveTextContent(MATERIAL.fileName)
     expect(dialog).toHaveTextContent(/cannot be replaced/i)
 
@@ -205,9 +227,15 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
       screen.getByTestId("edit-academic-period-trigger"),
       NEXT_PERIOD_LABEL
     )
-    await selectOption(
-      user,
-      screen.getByTestId("course-picker-trigger"),
+
+    await user.click(screen.getByTestId("course-combobox-trigger"))
+    await waitFor(() => {
+      expect(options.getCourseRequests()).toBe(1)
+    })
+    await user.click(
+      await screen.findByTestId("course-combobox-option-course_math101")
+    )
+    expect(screen.getByTestId("course-combobox")).toHaveValue(
       "MATH101 — Calculus I"
     )
 
@@ -232,7 +260,7 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
   })
 
   test("shows options load failure with Retry recovery", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup({ pointerEventsCheck: 0, delay: null })
     let universityAttempts = 0
 
     server.use(
@@ -246,7 +274,28 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
         }
         return HttpResponse.json(SAMPLE_UNIVERSITIES)
       }),
-      http.get("*/api/courses", () => HttpResponse.json(SAMPLE_COURSES))
+      http.get("*/api/courses", () =>
+        HttpResponse.json({
+          items: SAMPLE_COURSES,
+          page: 1,
+          pageSize: 20,
+          total: SAMPLE_COURSES.length,
+          totalPages: 1,
+          hasMore: false,
+        })
+      ),
+      http.get("*/api/courses/:id", ({ params }) => {
+        const match = SAMPLE_COURSES.find((course) => course.id === params.id)
+        return match
+          ? HttpResponse.json({
+              ...match,
+              universityName: "Addis Ababa University",
+              departmentName: "Computer Science",
+              materialsCount: 0,
+              questionsCount: 0,
+            })
+          : HttpResponse.json({ error: "Not found" }, { status: 404 })
+      })
     )
 
     render(
@@ -258,21 +307,23 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
     )
 
     const alert = await screen.findByRole("alert")
-    expect(alert).toHaveTextContent("Could not load universities and courses.")
+    expect(alert).toHaveTextContent("Could not load universities.")
 
     await user.click(screen.getByRole("button", { name: "Retry" }))
 
     await waitFor(() => {
       expect(universityAttempts).toBe(2)
-      expect(screen.getByTestId("university-picker-trigger")).not.toBeDisabled()
+      expect(
+        screen.getByTestId("university-combobox-trigger")
+      ).not.toBeDisabled()
     })
     expect(
-      screen.queryByText("Could not load universities and courses.")
+      screen.queryByText("Could not load universities.")
     ).not.toBeInTheDocument()
   })
 
   test("surfaces PATCH errors while keeping the dialog open", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup({ pointerEventsCheck: 0, delay: null })
     const onOpenChange = vi.fn()
     registerAcademicOptionHandlers()
 
@@ -294,7 +345,9 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByTestId("university-picker-trigger")).not.toBeDisabled()
+      expect(
+        screen.getByTestId("university-combobox-trigger")
+      ).not.toBeDisabled()
     })
 
     await user.click(screen.getByRole("button", { name: "Save Changes" }))
@@ -313,7 +366,7 @@ describe("Course Material edit dialog (MSW PATCH flow)", () => {
 
 describe("Course Material delete dialog (MSW DELETE flow)", () => {
   test("confirms before deleting, navigates to the catalog, and refreshes", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup({ pointerEventsCheck: 0, delay: null })
     const confirmSpy = vi.fn()
     vi.stubGlobal("confirm", confirmSpy)
     let deleteRequest: { url: string; method: string } | null = null
@@ -354,7 +407,7 @@ describe("Course Material delete dialog (MSW DELETE flow)", () => {
   })
 
   test("shows DELETE errors and keeps the confirmation dialog open", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const user = userEvent.setup({ pointerEventsCheck: 0, delay: null })
 
     server.use(
       http.delete("*/api/course-materials/:id", () =>

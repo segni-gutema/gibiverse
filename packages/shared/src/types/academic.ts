@@ -51,7 +51,4 @@ export type ScopedQuestion = {
   createdAt: string | Date
 }
 
-export type CourseDetailsData = CourseSummary & {
-  materials: ScopedCourseMaterial[]
-  questions: ScopedQuestion[]
-}
+export type CourseDetailsData = CourseSummary

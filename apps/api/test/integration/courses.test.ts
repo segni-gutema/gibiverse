@@ -22,6 +22,15 @@ type CourseCatalogResponseItem = {
   questionsCount: number
 }
 
+type CourseCatalogEnvelope = {
+  items: CourseCatalogResponseItem[]
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  hasMore: boolean
+}
+
 async function seedCatalogFixture() {
   const scope = createTestScope("courses")
   const author = await seedStudent({
@@ -60,7 +69,7 @@ async function seedCatalogFixture() {
   const course1 = await seedCourse({
     scope,
     label: "c1",
-    name: `Algorithms ${scope.suffix}`,
+    name: "Algorithms",
     codeTag: "C1",
     universityId: uniA.id,
     departmentId: deptA1.id,
@@ -68,7 +77,7 @@ async function seedCatalogFixture() {
   const course2 = await seedCourse({
     scope,
     label: "c2",
-    name: `Databases ${scope.suffix}`,
+    name: "Databases",
     codeTag: "C2",
     universityId: uniA.id,
     departmentId: deptA2.id,
@@ -76,7 +85,7 @@ async function seedCatalogFixture() {
   const course3 = await seedCourse({
     scope,
     label: "c3",
-    name: `Physics ${scope.suffix}`,
+    name: "Physics",
     codeTag: "C3",
     universityId: uniB.id,
     departmentId: deptB1.id,
@@ -155,9 +164,17 @@ async function seedCatalogFixture() {
 describe("Courses API integration", () => {
   it("GET /api/courses returns course catalog items with joined names and aggregated counts", async () => {
     const f = await seedCatalogFixture()
-    const res = await app.request("/api/courses")
+    const res = await app.request(`/api/courses?universityId=${f.uniA.id}`)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as CourseCatalogResponseItem[]
+    const envelope = (await res.json()) as CourseCatalogEnvelope
+    expect(envelope).toMatchObject({
+      page: 1,
+      pageSize: 18,
+      total: 2,
+      totalPages: 1,
+      hasMore: false,
+    })
+    const body = envelope.items
     expect(Array.isArray(body)).toBe(true)
 
     const item1 = body.find((c) => c.id === f.course1.id)
@@ -178,7 +195,10 @@ describe("Courses API integration", () => {
     expect(item2?.materialsCount).toBe(0)
     expect(item2?.questionsCount).toBe(3)
 
-    const item3 = body.find((c) => c.id === f.course3.id)
+    const uniBRes = await app.request(`/api/courses?universityId=${f.uniB.id}`)
+    expect(uniBRes.status).toBe(200)
+    const uniBEnvelope = (await uniBRes.json()) as CourseCatalogEnvelope
+    const item3 = uniBEnvelope.items.find((c) => c.id === f.course3.id)
     expect(item3).toBeDefined()
     expect(item3?.universityName).toBe(f.uniB.name)
     expect(item3?.departmentName).toBe(f.deptB1.name)
@@ -190,7 +210,9 @@ describe("Courses API integration", () => {
     const f = await seedCatalogFixture()
     const res = await app.request(`/api/courses?universityId=${f.uniA.id}`)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as CourseCatalogResponseItem[]
+    const envelope = (await res.json()) as CourseCatalogEnvelope
+    const body = envelope.items
+    expect(envelope.total).toBe(2)
 
     expect(body.some((c) => c.id === f.course1.id)).toBe(true)
     expect(body.some((c) => c.id === f.course2.id)).toBe(true)
@@ -202,7 +224,9 @@ describe("Courses API integration", () => {
     const f = await seedCatalogFixture()
     const res = await app.request(`/api/courses?departmentId=${f.deptA1.id}`)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as CourseCatalogResponseItem[]
+    const envelope = (await res.json()) as CourseCatalogEnvelope
+    const body = envelope.items
+    expect(envelope.total).toBe(1)
 
     expect(body.some((c) => c.id === f.course1.id)).toBe(true)
     expect(body.some((c) => c.id === f.course2.id)).toBe(false)
@@ -216,7 +240,9 @@ describe("Courses API integration", () => {
       `/api/courses?universityId=${f.uniA.id}&departmentId=${f.deptA2.id}`
     )
     expect(res.status).toBe(200)
-    const body = (await res.json()) as CourseCatalogResponseItem[]
+    const envelope = (await res.json()) as CourseCatalogEnvelope
+    const body = envelope.items
+    expect(envelope.total).toBe(1)
 
     expect(body.some((c) => c.id === f.course2.id)).toBe(true)
     expect(body.some((c) => c.id === f.course1.id)).toBe(false)
@@ -235,26 +261,13 @@ describe("Courses API integration", () => {
     expect(body.error).toBeTruthy()
   })
 
-  it("GET /api/courses/:id returns course details with scoped materials and questions", async () => {
+  it("GET /api/courses/:id returns trimmed Course metadata and counts only", async () => {
     const f = await seedCatalogFixture()
     const res = await app.request(`/api/courses/${f.course1.id}`)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as {
-      id: string
-      name: string
-      code: string
-      universityId: string
-      universityName: string
-      departmentId: string
-      departmentName: string
-      materialsCount: number
-      questionsCount: number
-      materials: Array<{
-        id: string
-        title: string
-        courseMaterialType: string
-      }>
-      questions: Array<{ id: string; title: string; answerCount: number }>
+    const body = (await res.json()) as CourseCatalogResponseItem & {
+      materials?: unknown
+      questions?: unknown
     }
 
     expect(body.id).toBe(f.course1.id)
@@ -263,12 +276,81 @@ describe("Courses API integration", () => {
     expect(body.departmentName).toBe(f.deptA1.name)
     expect(body.materialsCount).toBe(2)
     expect(body.questionsCount).toBe(1)
+    expect(body.materials).toBeUndefined()
+    expect(body.questions).toBeUndefined()
+  })
 
-    expect(body.materials).toHaveLength(2)
-    expect(body.materials.some((m) => m.id === f.mat1.id)).toBe(true)
-    expect(body.materials.some((m) => m.id === f.mat2.id)).toBe(true)
+  it("GET /api/courses supports q with FTS, prefix, relevance default, and trigram fallback", async () => {
+    const f = await seedCatalogFixture()
 
-    expect(body.questions).toHaveLength(1)
-    expect(body.questions[0]?.id).toBe(f.q1.id)
+    const ftsRes = await app.request(
+      `/api/courses?q=algorithms&universityId=${f.uniA.id}`
+    )
+    expect(ftsRes.status).toBe(200)
+    const ftsBody = (await ftsRes.json()) as CourseCatalogEnvelope
+    expect(ftsBody.items.map((c) => c.id)).toContain(f.course1.id)
+    expect(ftsBody.items[0]?.id).toBe(f.course1.id)
+
+    const prefixRes = await app.request(
+      `/api/courses?q=c3&universityId=${f.uniB.id}`
+    )
+    const prefixBody = (await prefixRes.json()) as CourseCatalogEnvelope
+    expect(prefixBody.items.some((c) => c.id === f.course3.id)).toBe(true)
+
+    const fuzzyRes = await app.request(
+      `/api/courses?q=algorythms&universityId=${f.uniA.id}`
+    )
+    expect(fuzzyRes.status).toBe(200)
+    const fuzzyBody = (await fuzzyRes.json()) as CourseCatalogEnvelope
+    expect(fuzzyBody.items.some((c) => c.id === f.course1.id)).toBe(true)
+
+    const filteredRes = await app.request(
+      `/api/courses?q=algorithms&universityId=${f.uniB.id}`
+    )
+    const filteredBody = (await filteredRes.json()) as CourseCatalogEnvelope
+    expect(filteredBody.items).toHaveLength(0)
+    expect(filteredBody.total).toBe(0)
+  })
+
+  it("GET /api/courses supports sort options and bounded offset pagination", async () => {
+    const f = await seedCatalogFixture()
+
+    const materialsRes = await app.request(
+      `/api/courses?universityId=${f.uniA.id}&sort=materials-desc&pageSize=1`
+    )
+    const materialsBody = (await materialsRes.json()) as CourseCatalogEnvelope
+    expect(materialsBody.page).toBe(1)
+    expect(materialsBody.pageSize).toBe(1)
+    expect(materialsBody.total).toBe(2)
+    expect(materialsBody.totalPages).toBe(2)
+    expect(materialsBody.hasMore).toBe(true)
+    expect(materialsBody.items).toHaveLength(1)
+    expect(materialsBody.items[0]?.id).toBe(f.course1.id)
+
+    const page2Res = await app.request(
+      `/api/courses?universityId=${f.uniA.id}&sort=materials-desc&pageSize=1&page=2`
+    )
+    const page2Body = (await page2Res.json()) as CourseCatalogEnvelope
+    expect(page2Body.page).toBe(2)
+    expect(page2Body.hasMore).toBe(false)
+    expect(page2Body.items).toHaveLength(1)
+    expect(page2Body.items[0]?.id).toBe(f.course2.id)
+
+    const qaRes = await app.request(
+      `/api/courses?universityId=${f.uniA.id}&sort=qa-desc`
+    )
+    const qaBody = (await qaRes.json()) as CourseCatalogEnvelope
+    expect(qaBody.items[0]?.id).toBe(f.course2.id)
+
+    const relevanceRes = await app.request(
+      `/api/courses?q=databases&sort=relevance&universityId=${f.uniA.id}`
+    )
+    const relevanceBody = (await relevanceRes.json()) as CourseCatalogEnvelope
+    expect(relevanceBody.items[0]?.id).toBe(f.course2.id)
+
+    const invalidRes = await app.request("/api/courses?page=101")
+    expect(invalidRes.status).toBe(400)
+    const invalidSizeRes = await app.request("/api/courses?pageSize=51")
+    expect(invalidSizeRes.status).toBe(400)
   })
 })

@@ -1,11 +1,9 @@
 import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 import { CourseMaterialCard } from "../../components/course-material-card.js"
 import { QuestionCard } from "../../components/question-card.js"
 import { CourseCard } from "../../components/course-card.js"
-import { CourseFilterToolbar } from "../../components/course-filter-toolbar.js"
 import { setupMswServer } from "./msw-server.js"
 
 setupMswServer(
@@ -88,36 +86,23 @@ test("CourseCard renders code, name, university, department, and counters", () =
   expect(card).toHaveTextContent(/4/)
 })
 
-test("CourseFilterToolbar renders university, department, sort selects and reset button", async () => {
-  const user = userEvent.setup()
-  const onResetFilters = vi.fn()
-
+test("QuestionCard falls back to studentName when authorName is absent", () => {
   render(
-    <CourseFilterToolbar
-      universities={[{ id: "u-1", name: "Addis Ababa University" }]}
-      availableDepartments={[
-        { id: "d-1", name: "Computer Science", universityId: "u-1" },
-      ]}
-      selectedUniversityId="u-1"
-      selectedDepartmentId="all"
-      sortBy="code-asc"
-      onUniversityChange={() => {}}
-      onDepartmentChange={() => {}}
-      onSortChange={() => {}}
-      hasActiveFilters={true}
-      onResetFilters={onResetFilters}
-      universityTestId="course-university-select"
-      departmentTestId="course-department-select"
-      sortTestId="course-sort-select"
-      resetTestId="course-reset-filters"
+    <QuestionCard
+      question={{
+        id: "q-2",
+        title: "What is a closure?",
+        studentName: "Kalkidan Tesfaye",
+        universityName: "Addis Ababa University",
+        course: { id: "c-1", code: "CS201", name: "Data Structures" },
+        answerCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-2"
     />
   )
 
-  expect(screen.getByTestId("course-university-select")).toBeInTheDocument()
-  expect(screen.getByTestId("course-department-select")).toBeInTheDocument()
-  expect(screen.getByTestId("course-sort-select")).toBeInTheDocument()
-
-  const resetBtn = screen.getByTestId("course-reset-filters")
-  await user.click(resetBtn)
-  expect(onResetFilters).toHaveBeenCalledTimes(1)
+  expect(screen.getByTestId("question-card-q-2")).toHaveTextContent(
+    /Kalkidan Tesfaye/
+  )
 })

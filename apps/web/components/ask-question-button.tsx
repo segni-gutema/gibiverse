@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { MessageSquarePlus } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { AskQuestionDialog } from "@/components/ask-question-dialog"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import {
   ASK_QUESTION_PATH,
   getAskSignInHref,
@@ -14,7 +14,6 @@ import { useSession } from "@/lib/auth-client"
 
 export type AskQuestionButtonProps = {
   universities: University[]
-  courses: Course[]
   /** When true, open the dialog immediately (authenticated deep link). */
   autoOpen?: boolean
   initialCourseId?: string
@@ -23,7 +22,6 @@ export type AskQuestionButtonProps = {
 
 export function AskQuestionButton({
   universities,
-  courses,
   autoOpen = false,
   initialCourseId,
   initialUniversityId,
@@ -58,7 +56,6 @@ export function AskQuestionButton({
         open={open}
         onOpenChange={setUserOpen}
         universities={universities}
-        courses={courses}
         initialCourseId={initialCourseId}
         initialUniversityId={initialUniversityId}
       />

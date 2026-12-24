@@ -6,7 +6,7 @@ import { AnswerComposer } from "../../components/answer-composer.js"
 import { AskQuestionDialog } from "../../components/ask-question-dialog.js"
 import { QuestionDiscussion } from "../../components/question-discussion.js"
 import type { QuestionDetail } from "../../app/questions/presentation.js"
-import { SAMPLE_COURSES, SAMPLE_UNIVERSITIES } from "../fixtures.js"
+import { SAMPLE_UNIVERSITIES } from "../fixtures.js"
 import { createDeferred, server, setupMswServer } from "./msw-server.js"
 
 const routerMock = {
@@ -46,11 +46,26 @@ beforeEach(() => {
   routerMock.replace.mockReset()
   routerMock.refresh.mockReset()
   sessionState.userId = "student-author-1"
+  server.use(
+    http.get("*/api/courses/:id", ({ params }) =>
+      HttpResponse.json({
+        id: params.id,
+        code: "CS101",
+        name: "Introduction to Computer Science",
+        universityId: "uni_aau",
+        universityName: "Addis Ababa University",
+        departmentId: "dept_cs",
+        departmentName: "Computer Science",
+        materialsCount: 0,
+        questionsCount: 0,
+      })
+    )
+  )
 })
 
 describe("AskQuestionDialog (MSW POST /api/questions)", () => {
   test("submits a valid Question and navigates to /questions", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const onOpenChange = vi.fn()
     let capturedBody: Record<string, string> | null = null
 
@@ -69,7 +84,6 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
         open
         onOpenChange={onOpenChange}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -97,7 +111,7 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
   })
 
   test("validates whitespace-only inputs without calling API and respects max title length", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     let apiCalls = 0
 
     server.use(
@@ -112,7 +126,6 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -133,7 +146,7 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
   })
 
   test("disables submit and cancel while posting and deduplicates rapid clicks", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const deferred = createDeferred()
     let apiCalls = 0
 
@@ -150,7 +163,6 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -176,7 +188,7 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
   })
 
   test("surfaces API 500 and network errors in role=alert and re-enables submit", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
 
     server.use(
       http.post("*/api/questions", () =>
@@ -189,7 +201,6 @@ describe("AskQuestionDialog (MSW POST /api/questions)", () => {
         open
         onOpenChange={vi.fn()}
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseId="course_cs101"
       />
     )
@@ -236,7 +247,7 @@ describe("AnswerComposer (MSW POST /api/questions/:id/answers)", () => {
   })
 
   test("posts an Answer, toggles preview tab, clears input, and handles slow/error states", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const onAnswerSubmitted = vi.fn()
     const deferred = createDeferred()
     let calls = 0
@@ -300,7 +311,7 @@ describe("AnswerComposer (MSW POST /api/questions/:id/answers)", () => {
   })
 
   test("surfaces API 500 error when Answer submission fails", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
 
     server.use(
       http.post("*/api/questions/q-err/answers", () =>
@@ -355,7 +366,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
   }
 
   test("marks and unmarks an Accepted Answer and handles 500 failures", async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const payloads: Array<{ answerId: string | null }> = []
 
     server.use(

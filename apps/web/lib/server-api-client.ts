@@ -1,6 +1,6 @@
 import { cookies } from "next/headers"
 import { createServerClient, type Client } from "@gibiverse/api-client"
-import type { KeysetPage } from "@gibiverse/shared/types"
+import type { KeysetPage, OffsetPage } from "@gibiverse/shared/types"
 
 export type JsonReadableResponse = {
   ok: boolean
@@ -101,6 +101,55 @@ export async function readKeysetPageStrict<T>(
       data: {
         items: candidate.items as T[],
         nextCursor: candidate.nextCursor,
+        hasMore: candidate.hasMore,
+      },
+      failed: false,
+    }
+  } catch {
+    return { data: empty, failed: true }
+  }
+}
+
+/**
+ * Parses a bounded offset-paginated SSR JSON response (`{ items, page,
+ * pageSize, total, totalPages, hasMore }`) and signals failure on non-OK HTTP
+ * responses or malformed envelopes.
+ */
+export async function readOffsetPageStrict<T>(
+  res: JsonReadableResponse | null | undefined
+): Promise<{ data: OffsetPage<T>; failed: boolean }> {
+  const empty: OffsetPage<T> = {
+    items: [],
+    page: 1,
+    pageSize: 0,
+    total: 0,
+    totalPages: 1,
+    hasMore: false,
+  }
+  if (!res?.ok) return { data: empty, failed: true }
+  try {
+    const data = await res.json()
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { data: empty, failed: true }
+    }
+    const candidate = data as Record<string, unknown>
+    if (
+      !Array.isArray(candidate.items) ||
+      typeof candidate.page !== "number" ||
+      typeof candidate.pageSize !== "number" ||
+      typeof candidate.total !== "number" ||
+      typeof candidate.totalPages !== "number" ||
+      typeof candidate.hasMore !== "boolean"
+    ) {
+      return { data: empty, failed: true }
+    }
+    return {
+      data: {
+        items: candidate.items as T[],
+        page: candidate.page,
+        pageSize: candidate.pageSize,
+        total: candidate.total,
+        totalPages: candidate.totalPages,
         hasMore: candidate.hasMore,
       },
       failed: false,

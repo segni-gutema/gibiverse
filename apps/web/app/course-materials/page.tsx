@@ -11,7 +11,7 @@ import {
   parseCourseMaterialSearchParams,
   type CatalogCourseMaterial,
 } from "./presentation"
-import type { Course, KeysetPage, University } from "@gibiverse/shared/types"
+import type { KeysetPage, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
@@ -25,7 +25,6 @@ export default async function CourseMaterialsPage({
   )
 
   let universities: University[] = []
-  let courses: Course[] = []
   let initialPage: KeysetPage<CatalogCourseMaterial> = {
     items: [],
     nextCursor: null,
@@ -35,9 +34,8 @@ export default async function CourseMaterialsPage({
 
   try {
     const client = await getServerClient()
-    const [univRes, courseRes, materialsRes] = await Promise.all([
+    const [univRes, materialsRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
       client.api["course-materials"]
         .$get({
           query: {
@@ -51,15 +49,12 @@ export default async function CourseMaterialsPage({
         .catch(() => null),
     ])
 
-    const [parsedUniversities, parsedCourses, parsedMaterials] =
-      await Promise.all([
-        readJsonArrayOrEmpty<University>(univRes),
-        readJsonArrayOrEmpty<Course>(courseRes),
-        readKeysetPageStrict<CatalogCourseMaterial>(materialsRes),
-      ])
+    const [parsedUniversities, parsedMaterials] = await Promise.all([
+      readJsonArrayOrEmpty<University>(univRes),
+      readKeysetPageStrict<CatalogCourseMaterial>(materialsRes),
+    ])
 
     universities = parsedUniversities
-    courses = parsedCourses
     initialPage = parsedMaterials.data
     materialsFailed = parsedMaterials.failed
   } catch {
@@ -83,10 +78,7 @@ export default async function CourseMaterialsPage({
             </p>
           </div>
         </div>
-        <UploadCourseMaterialButton
-          universities={universities}
-          courses={courses}
-        />
+        <UploadCourseMaterialButton universities={universities} />
       </div>
 
       {materialsFailed ? (
@@ -99,7 +91,6 @@ export default async function CourseMaterialsPage({
       ) : (
         <CourseMaterialCatalogClient
           universities={universities}
-          courses={courses}
           initialCourseMaterials={initialPage.items}
           initialNextCursor={initialPage.nextCursor}
           initialHasMore={initialPage.hasMore}

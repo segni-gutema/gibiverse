@@ -4,6 +4,7 @@ import {
   DEFAULT_COURSE_MATERIALS_PAGE_SIZE,
   MAX_PAGE_SIZE,
   type CourseMaterialSort,
+  type CourseMaterialSummary,
   type CourseMaterialType,
   type KeysetPage,
 } from "@gibiverse/shared/types"
@@ -307,23 +308,9 @@ export function createCourseMaterials(deps: {
     }
   }
 
-  async function list(filters: ListFilters = {}): Promise<
-    Result<
-      KeysetPage<{
-        id: string
-        title: string
-        courseMaterialType: string
-        academicPeriod: string
-        createdAt: Date
-        courseId: string
-        courseCode: string
-        courseName: string
-        universityId: string
-        universityName: string
-        departmentId: string
-      }>
-    >
-  > {
+  async function list(
+    filters: ListFilters = {}
+  ): Promise<Result<KeysetPage<CourseMaterialSummary>>> {
     if (
       filters.courseMaterialType &&
       !courseMaterialTypeSchema.safeParse(filters.courseMaterialType).success
@@ -411,7 +398,12 @@ export function createCourseMaterials(deps: {
         : await query
 
     const hasMore = rows.length > limit
-    const items = hasMore ? rows.slice(0, limit) : rows
+    const items = (hasMore ? rows.slice(0, limit) : rows).map((row) => ({
+      ...row,
+      courseMaterialType: courseMaterialTypeSchema.parse(
+        row.courseMaterialType
+      ),
+    }))
     const lastItem = items[items.length - 1]
     const nextCursor =
       hasMore && lastItem

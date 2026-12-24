@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from "@gibiverse/ui/components/select"
 import { CoursePicker } from "@/components/course-picker"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import {
   COURSE_MATERIAL_ACCEPT,
   MAX_FILE_SIZE_MB,
@@ -52,7 +52,6 @@ export type UploadCourseMaterialWizardProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   universities: University[]
-  courses: Course[]
   initialCourseId?: string
   initialUniversityId?: string
 }
@@ -63,7 +62,6 @@ export function UploadCourseMaterialWizard({
   open,
   onOpenChange,
   universities,
-  courses,
   initialCourseId,
   initialUniversityId,
 }: UploadCourseMaterialWizardProps) {
@@ -75,11 +73,7 @@ export function UploadCourseMaterialWizard({
   const [fileError, setFileError] = React.useState<string | null>(null)
   const [formatLabel, setFormatLabel] = React.useState<string | null>(null)
 
-  const resolvedUnivId =
-    initialUniversityId ??
-    (initialCourseId
-      ? (courses.find((c) => c.id === initialCourseId)?.universityId ?? null)
-      : null)
+  const resolvedUnivId = initialUniversityId ?? null
 
   const [title, setTitle] = React.useState("")
   const [courseId, setCourseId] = React.useState<string | null>(
@@ -322,7 +316,6 @@ export function UploadCourseMaterialWizard({
 
               <CoursePicker
                 universities={universities}
-                courses={courses}
                 universityId={universityId}
                 courseId={courseId}
                 onUniversityChange={setUniversityId}

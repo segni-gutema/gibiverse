@@ -56,9 +56,9 @@ export async function selectSeededCourse(
   universityName: string = SEEDED_UNIVERSITY_NAME,
   courseOption: string = SEEDED_COURSE_OPTION
 ): Promise<void> {
-  await page.getByTestId("university-picker-trigger").click()
+  await page.getByTestId("university-combobox-trigger").click()
   await page.getByRole("option", { name: universityName }).click()
 
-  await page.getByTestId("course-picker-trigger").click()
+  await page.getByTestId("course-combobox-trigger").click()
   await page.getByRole("option", { name: courseOption }).click()
 }

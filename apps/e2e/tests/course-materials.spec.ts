@@ -134,14 +134,14 @@ test.describe("Course Material upload, preview, and download journey", () => {
     await expect(editDialog).toContainText(/cannot be replaced/i)
 
     await expect(
-      editDialog.getByTestId("university-picker-trigger")
+      editDialog.getByTestId("university-combobox-trigger")
     ).toBeEnabled()
     await editDialog.getByLabel("Title").fill(updatedTitle)
     await editDialog.getByTestId("edit-course-material-type-trigger").click()
     await page.getByRole("option", { name: "Lecture Notes" }).click()
     await editDialog.getByTestId("edit-academic-period-trigger").click()
     await page.getByRole("option", { name: nextPeriodLabel }).click()
-    await editDialog.getByTestId("course-picker-trigger").click()
+    await editDialog.getByTestId("course-combobox-trigger").click()
     await page.getByRole("option", { name: "MA101 — Calculus I" }).click()
 
     await editDialog.getByRole("button", { name: "Save Changes" }).click()
