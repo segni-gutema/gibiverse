@@ -1,4 +1,3 @@
-import { getDbPool } from "../support/db.js"
 import { expect, test } from "../support/fixtures.js"
 import { signInStudentViaUi } from "../support/student.js"
 
@@ -11,6 +10,7 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
   })
 
   test("User browses, filters, edits, and deletes personal Course Materials, Questions, and Answers with live rail counts", async ({
+    browser,
     page,
     seedStudent,
   }) => {
@@ -18,9 +18,9 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
     const peer = await seedStudent({ name: "Dashboard Peer" })
 
     const stamp = Date.now()
-    const createdQuestionIds: string[] = []
-    const createdAnswerIds: string[] = []
-    let createdMaterialId: string | null = null
+
+    const peerContext = await browser.newContext()
+    const peerPage = await peerContext.newPage()
 
     try {
       // Seed content as author
@@ -68,7 +68,7 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
       })
       expect(confirmRes.ok()).toBe(true)
       const createdMaterial = (await confirmRes.json()) as { id: string }
-      createdMaterialId = createdMaterial.id
+      const createdMaterialId = createdMaterial.id
 
       // Create an unanswered Question (deletable)
       const qEmptyRes = await page.request.post("/api/questions", {
@@ -80,7 +80,6 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
       })
       expect(qEmptyRes.ok()).toBe(true)
       const qEmpty = (await qEmptyRes.json()) as { id: string }
-      createdQuestionIds.push(qEmpty.id)
 
       // Create a Question that will receive a peer answer (delete disabled)
       const qAnsweredRes = await page.request.post("/api/questions", {
@@ -92,19 +91,16 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
       })
       expect(qAnsweredRes.ok()).toBe(true)
       const qAnswered = (await qAnsweredRes.json()) as { id: string }
-      createdQuestionIds.push(qAnswered.id)
 
       // Sign in as peer in isolated context to answer qAnswered and create a peer question
-      await signInStudentViaUi(page, peer)
-      const peerAnswerRes = await page.request.post(
+      await signInStudentViaUi(peerPage, peer)
+      const peerAnswerRes = await peerPage.request.post(
         `/api/questions/${qAnswered.id}/answers`,
         { data: { body: "Peer reply preventing deletion." } }
       )
       expect(peerAnswerRes.ok()).toBe(true)
-      const peerAns = (await peerAnswerRes.json()) as { id: string }
-      createdAnswerIds.push(peerAns.id)
 
-      const peerQuestionRes = await page.request.post("/api/questions", {
+      const peerQuestionRes = await peerPage.request.post("/api/questions", {
         data: {
           title: `Peer Question ${stamp}`,
           body: "Author will answer this.",
@@ -113,28 +109,23 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
       })
       expect(peerQuestionRes.ok()).toBe(true)
       const peerQuestion = (await peerQuestionRes.json()) as { id: string }
-      createdQuestionIds.push(peerQuestion.id)
 
-      // Switch back to author and post an Answer to peerQuestion
-      await signInStudentViaUi(page, author)
+      // Author posts an Answer to peerQuestion
       const authorAnswerRes = await page.request.post(
         `/api/questions/${peerQuestion.id}/answers`,
         { data: { body: `Author Answer ${stamp}` } }
       )
       expect(authorAnswerRes.ok()).toBe(true)
       const authorAns = (await authorAnswerRes.json()) as { id: string }
-      createdAnswerIds.push(authorAns.id)
 
       // Peer accepts author's answer
-      await signInStudentViaUi(page, peer)
-      const acceptRes = await page.request.post(
+      const acceptRes = await peerPage.request.post(
         `/api/questions/${peerQuestion.id}/accept`,
         { data: { answerId: authorAns.id } }
       )
       expect(acceptRes.ok()).toBe(true)
 
       // Author opens /dashboard
-      await signInStudentViaUi(page, author)
       await page.goto("/dashboard")
 
       // Verify live rail counts: 1 material, 2 questions, 1 answer
@@ -179,7 +170,6 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
       await expect(
         page.getByTestId("dashboard-rail-count-materials")
       ).toHaveText("0")
-      createdMaterialId = null
 
       // Questions view
       await page
@@ -235,18 +225,7 @@ test.describe("Personal contributions Dashboard (desktop)", () => {
         "0"
       )
     } finally {
-      const pool = getDbPool()
-      if (createdMaterialId) {
-        await pool.query("DELETE FROM course_material WHERE id = $1", [
-          createdMaterialId,
-        ])
-      }
-      for (const id of createdAnswerIds) {
-        await pool.query("DELETE FROM answer WHERE id = $1", [id])
-      }
-      for (const id of createdQuestionIds) {
-        await pool.query("DELETE FROM question WHERE id = $1", [id])
-      }
+      await peerContext.close()
     }
   })
 })
