@@ -22,6 +22,7 @@ import {
   type Result,
   type DomainError,
 } from "../../lib/result.js"
+import { escapeLike } from "../../lib/sql.js"
 
 export type { DomainError as AcademicError }
 export type AcademicResult<T> = Result<T>
@@ -77,13 +78,6 @@ export function formatCourseSummary(row: {
     materialsCount: Number(row.materialsCount ?? 0),
     questionsCount: Number(row.questionsCount ?? 0),
   }
-}
-
-function escapeLike(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_")
 }
 
 function buildLikePatterns(trimmedQuery: string) {
@@ -156,12 +150,14 @@ function buildOffsetPagination(
   pageSize: number,
   rawTotal: number
 ): { total: number; totalPages: number; hasMore: boolean } {
+  const isTotalCapped = rawTotal >= SEARCH_COUNT_CAP
   const total = Math.min(rawTotal, SEARCH_COUNT_CAP)
+  const displayTotal = isTotalCapped ? SEARCH_COUNT_CAP - 1 : total
   const totalPages = Math.min(
     OFFSET_MAX_PAGE,
-    Math.max(1, Math.ceil(total / pageSize))
+    Math.max(1, Math.ceil(displayTotal / pageSize))
   )
-  const hasMore = page < OFFSET_MAX_PAGE && page * pageSize < total
+  const hasMore = page < totalPages
   return { total, totalPages, hasMore }
 }
 

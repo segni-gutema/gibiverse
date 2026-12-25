@@ -25,11 +25,11 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 | `packages/shared/src/types/`             | Pure TypeScript domain types and constants (kebab-case filenames: `course-material.ts`, `qa.ts`, `attachment.ts`, academic/query envelopes). Re-export from `index.ts`. |
 | `packages/shared/src/validation/`        | Zod schemas shared between Hono validators and web forms (including scoped `COURSE_MATERIAL_ALLOWED_EXTENSIONS` / `COURSE_MATERIAL_MIME_BY_EXT` and Attachment limits). |
 | `apps/api/src/routes/`                   | Thin Hono route factories (`createQuestionRoutes`, `createCourseMaterialRoutes`, etc.).                                                                                 |
-| `apps/api/src/modules/<domain>/index.ts` | Domain module factories (`createAcademic`, `createCourseMaterials`, `createQa`, `createOverview`, `createSearch`) owning business logic and Drizzle queries.            |
+| `apps/api/src/modules/<domain>/index.ts` | Domain module factories (`createAcademic`, `createAccount`, `createCourseMaterials`, `createDashboard`, `createQa`, `createOverview`, `createSearch`) owning business logic and Drizzle queries. |
 | `apps/api/src/db/schema/`                | Drizzle `pgTable` definitions (`auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `qa-attachment.ts`).                                                      |
 | `apps/api/src/storage/`                  | `StorageProvider` contract, S3-compatible adapter, and HMAC-signed `LocalStorage` provider.                                                                             |
 | `apps/api/src/email/`                    | `EmailProvider` contract and adapters (`brevo`, `resend`, `smtp`, `console`, `sink`).                                                                                   |
-| `apps/api/src/lib/`                      | Shared API helpers (`result.ts`, `validation.ts`, `auth.ts`, `env.ts`, `json.ts`).                                                                                      |
+| `apps/api/src/lib/`                      | Shared API helpers (`result.ts`, `validation.ts`, `auth.ts`, `env.ts`, `json.ts`, `sql.ts`).                                                                            |
 | `apps/web/app/`                          | App Router pages (`page.tsx`), feature-local client shells (`*-client.tsx`), and pure view-model helpers (`presentation.ts`).                                           |
 | `apps/web/components/`                   | Reusable feature UI components (kebab-case filenames), including picker wrappers (`UniversityCombobox`, `DepartmentCombobox`, `CourseCombobox`) and `MarkdownComposer`. |
 | `packages/ui/src/components/`            | Shared Base UI primitives (`@gibiverse/ui/components/*`), including `combobox.tsx` wrapping `@base-ui/react/combobox`.                                                  |
@@ -101,4 +101,4 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 ## 8. Domain Vocabulary
 
 - Use canonical terms from [GLOSSARY.md](file:///home/segni/gibiverse/GLOSSARY.md) (`University`, `Department`, `Course`, `Course Material`, `Course Material Type`, `Academic Period`, `User`, `Account`, `Student`, `Attachment`, `Q&A`, `Question`, `Answer`, `Accepted Answer`; `Profile` and `Vote` are deferred out of v2) in code, types, and UI copy.
-- Verify with `pnpm check-glossary` (also enforced by pre-commit hook). The `account(s)` / `profile(s)` rules in `scripts/check-glossary.ts` are a scheduled implementation-slice follow-up (ADR 0010).
+- Verify with `pnpm check-glossary` (also enforced by pre-commit hook). `account(s)` and `profile(s)` were removed from `scripts/check-glossary.ts` `domainRules` in v2 (ADR 0010); `member(s)` remains avoided.

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Clock,
   GraduationCap,
+  ImageIcon,
   MessageSquareQuote,
   Sparkles,
 } from "lucide-react"
@@ -19,6 +20,7 @@ import {
 } from "./home-presentation"
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
+import { stripMarkdown } from "@/lib/markdown"
 import {
   courseMaterialTypePillLabels,
   type CourseMaterialType,
@@ -363,9 +365,23 @@ export default async function HomePage() {
                                 ? "1 answer"
                                 : `${q.answerCount} answers`}
                             </Badge>
+                            {q.attachmentCount > 0 ? (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                                aria-label={`${q.attachmentCount} ${
+                                  q.attachmentCount === 1 ? "image" : "images"
+                                }`}
+                              >
+                                <ImageIcon
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                <span>{q.attachmentCount}</span>
+                              </span>
+                            ) : null}
                           </div>
                           <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
-                            {q.title}
+                            {stripMarkdown(q.title)}
                           </p>
                         </div>
                         <div className="shrink-0 text-xs text-muted-foreground sm:text-right">

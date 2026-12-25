@@ -38,6 +38,7 @@ import {
   questionsCountSql,
 } from "../academic/index.js"
 import { ok, type Db, type Result, type DomainError } from "../../lib/result.js"
+import { escapeLike } from "../../lib/sql.js"
 
 export type { DomainError as SearchError }
 export type SearchResult<T> = Result<T>
@@ -95,13 +96,6 @@ export type SearchAllInput = {
   pageSize?: number
 }
 
-function escapeLike(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_")
-}
-
 function clampPage(page?: number): number {
   if (!page || !Number.isFinite(page)) return 1
   return Math.min(OFFSET_MAX_PAGE, Math.max(1, Math.trunc(page)))
@@ -122,7 +116,7 @@ function buildPagination(
   const displayTotal = isTotalCapped ? SEARCH_COUNT_CAP - 1 : total
   const computedPages = Math.max(1, Math.ceil(displayTotal / pageSize))
   const totalPages = Math.min(OFFSET_MAX_PAGE, computedPages)
-  const hasMore = page < OFFSET_MAX_PAGE && page * pageSize < total
+  const hasMore = page < totalPages
   return {
     page,
     pageSize,

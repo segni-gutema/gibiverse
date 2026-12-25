@@ -26,7 +26,7 @@ const AnswerEditedPreview = dynamic(
   }
 )
 
-interface AnswerListProps {
+type AnswerListProps = {
   questionId: string
   questionStudentId: string | null
   initialAcceptedAnswerId: string | null

@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   FileText,
+  ImageIcon,
   MessageSquare,
   MessageSquarePlus,
   Upload,
@@ -31,6 +32,7 @@ import {
   type University,
 } from "@gibiverse/shared/types"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
+import { stripMarkdown } from "@/lib/markdown"
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
 import { AskQuestionButton } from "@/components/ask-question-button"
 import {
@@ -647,13 +649,25 @@ export function CourseDetailsClient({
                     >
                       <div className="space-y-1">
                         <h3 className="text-base font-semibold text-foreground transition-colors hover:text-primary">
-                          {q.title}
+                          {stripMarkdown(q.title)}
                         </h3>
                         <p className="line-clamp-1 text-sm text-muted-foreground">
-                          {q.body}
+                          {stripMarkdown(q.body)}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-3 pt-2 sm:pt-0">
+                        {q.attachmentCount > 0 ? (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                            data-testid={`course-question-attachment-count-${q.id}`}
+                            aria-label={`${q.attachmentCount} ${
+                              q.attachmentCount === 1 ? "image" : "images"
+                            }`}
+                          >
+                            <ImageIcon className="size-3" aria-hidden="true" />
+                            <span>{q.attachmentCount}</span>
+                          </span>
+                        ) : null}
                         <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-semibold text-foreground">
                           <span className="text-muted-foreground">
                             Answers:

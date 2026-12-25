@@ -31,15 +31,9 @@ import { courseMaterial } from "../../db/schema/course-material.js"
 import { qaAttachment } from "../../db/schema/qa-attachment.js"
 import { answer, question } from "../../db/schema/question.js"
 import type { Db, StudentIdentity } from "../../lib/result.js"
+import { escapeLike } from "../../lib/sql.js"
 import type { StorageProvider } from "../../storage/types.js"
 import { READ_URL_TTL_SECONDS } from "../qa/attachments.js"
-
-function escapeLike(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_")
-}
 
 function containsPattern(query: string): string {
   return `%${escapeLike(query.toLowerCase())}%`
