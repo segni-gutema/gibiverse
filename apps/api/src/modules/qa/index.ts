@@ -1,17 +1,32 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, desc, eq, gt, lt, or, sql, type SQL } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 import {
   DEFAULT_QUESTIONS_PAGE_SIZE,
+  MAX_ATTACHMENTS_PER_TARGET,
   MAX_PAGE_SIZE,
-  type QuestionSort,
-  type AskQuestionPayload,
-  type PostAnswerPayload,
   type AcceptAnswerPayload,
+  type AskQuestionPayload,
+  type AttachmentSummary,
   type KeysetPage,
+  type PostAnswerPayload,
+  type QuestionSort,
 } from "@gibiverse/shared/types"
+import { validateAttachmentFile } from "@gibiverse/shared/validation"
 import { decodeKeysetCursor, encodeKeysetCursor } from "@gibiverse/shared/utils"
 import { course } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
+import { qaAttachment } from "../../db/schema/qa-attachment.js"
 import { question, answer } from "../../db/schema/question.js"
 import {
   ok,
@@ -21,11 +36,31 @@ import {
   type Result,
   type DomainError,
 } from "../../lib/result.js"
+import {
+  formatContentDisposition,
+  sanitizeFileName,
+} from "../../storage/signing.js"
+import type { StorageProvider } from "../../storage/types.js"
+import { signUploadToken } from "../course-materials/upload-token.js"
+import {
+  deletePendingKeysBestEffort,
+  deletePromotedKeysBestEffort,
+  prepareAttachments,
+  questionAttachmentCountSql,
+  READ_URL_TTL_SECONDS,
+  UPLOAD_TOKEN_TTL_SECONDS,
+  UPLOAD_URL_TTL_SECONDS,
+  type AttachmentTarget,
+  type AttachmentUploadIntentResult,
+  type PreparedAttachment,
+} from "./attachments.js"
 
 export type { DomainError as QaError }
 export type QaResult<T> = Result<T>
 
-export type { QuestionSort }
+export type { AttachmentUploadIntentResult, QuestionSort }
+
+type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 export type AskQuestionInput = {
   student: StudentIdentity
@@ -51,8 +86,103 @@ export type ListFilters = {
   limit?: number
 }
 
-export function createQa(deps: { db: Db }) {
-  const { db } = deps
+export function createQa(deps: {
+  db: Db
+  storage: StorageProvider
+  signingSecret: string
+}) {
+  const { db, storage, signingSecret } = deps
+
+  async function promoteAttachments(params: {
+    tx: DbTransaction
+    target: AttachmentTarget
+    targetId: string
+    attachments: PreparedAttachment[]
+    promotedKeys: string[]
+  }): Promise<void> {
+    const { tx, target, targetId, attachments, promotedKeys } = params
+
+    for (let index = 0; index < attachments.length; index += 1) {
+      const attachment = attachments[index]
+      if (!attachment) continue
+      const attachmentId = randomUUID()
+      const canonicalKey = `qa-attachments/${target}/${targetId}/${attachmentId}/${attachment.safeName}`
+      promotedKeys.push(canonicalKey)
+
+      await storage.copy(attachment.pendingKey, canonicalKey, {
+        contentType: attachment.mimeType,
+        contentDisposition: formatContentDisposition(
+          "attachment",
+          attachment.fileName
+        ),
+      })
+
+      await tx.insert(qaAttachment).values({
+        id: attachmentId,
+        questionId: target === "question" ? targetId : null,
+        answerId: target === "answer" ? targetId : null,
+        filePath: canonicalKey,
+        fileName: attachment.fileName,
+        mimeType: attachment.mimeType,
+        fileSize: attachment.fileSize,
+        altText: attachment.altText,
+        sortOrder: index,
+      })
+    }
+  }
+
+  async function createAttachmentUploadIntent(input: {
+    student: StudentIdentity
+    fileName: string
+    mimeType: string
+    fileSize: number
+  }): Promise<QaResult<AttachmentUploadIntentResult>> {
+    const fileName = input.fileName.trim()
+    if (!fileName) {
+      return err("validation", "File name is required")
+    }
+
+    const validation = validateAttachmentFile({
+      name: fileName,
+      size: input.fileSize,
+      type: input.mimeType,
+    })
+    if (!validation.valid || !validation.normalizedMimeType) {
+      return err("validation", validation.error ?? "Invalid Attachment")
+    }
+
+    const uploadId = randomUUID()
+    const safeName = sanitizeFileName(fileName)
+    const pendingKey = `pending/qa-attachments/${input.student.id}/${uploadId}/${safeName}`
+    const normalizedMimeType = validation.normalizedMimeType
+
+    const uploadUrl = await storage.getUploadUrl(pendingKey, {
+      contentType: normalizedMimeType,
+      contentLength: input.fileSize,
+      expiresIn: UPLOAD_URL_TTL_SECONDS,
+    })
+
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    const uploadToken = signUploadToken(
+      {
+        studentId: input.student.id,
+        pendingKey,
+        fileName,
+        mimeType: normalizedMimeType,
+        fileSize: input.fileSize,
+        expiresAt: nowSeconds + UPLOAD_TOKEN_TTL_SECONDS,
+      },
+      signingSecret
+    )
+
+    return ok({
+      uploadUrl,
+      uploadToken,
+      expiresAt: new Date(
+        (nowSeconds + UPLOAD_URL_TTL_SECONDS) * 1000
+      ).toISOString(),
+    })
+  }
 
   async function ask(
     input: AskQuestionInput
@@ -71,6 +201,13 @@ export function createQa(deps: { db: Db }) {
       return err("validation", "Course is required")
     }
 
+    if ((input.attachments?.length ?? 0) > MAX_ATTACHMENTS_PER_TARGET) {
+      return err(
+        "validation",
+        `At most ${MAX_ATTACHMENTS_PER_TARGET} Attachments are allowed`
+      )
+    }
+
     const [existingCourse] = await db
       .select({ id: course.id })
       .from(course)
@@ -81,23 +218,58 @@ export function createQa(deps: { db: Db }) {
       return err("validation", "Course not found")
     }
 
-    const id = randomUUID()
-    const [created] = await db
-      .insert(question)
-      .values({
-        id,
-        title,
-        body,
-        courseId,
-        userId: input.student.id,
-      })
-      .returning()
-
-    if (!created) {
-      return err("validation", "Failed to create question")
+    const prepared = await prepareAttachments({
+      storage,
+      signingSecret,
+      student: input.student,
+      attachments: input.attachments,
+    })
+    if (!prepared.ok) {
+      return err(prepared.error.code, prepared.error.message)
     }
 
-    return ok(created)
+    const attachments = prepared.data
+    const id = randomUUID()
+    const promotedKeys: string[] = []
+
+    try {
+      const created = await db.transaction(async (tx) => {
+        const [createdQuestion] = await tx
+          .insert(question)
+          .values({
+            id,
+            title,
+            body,
+            courseId,
+            userId: input.student.id,
+          })
+          .returning()
+
+        if (!createdQuestion) {
+          throw new Error("Failed to create question")
+        }
+
+        await promoteAttachments({
+          tx,
+          target: "question",
+          targetId: id,
+          attachments,
+          promotedKeys,
+        })
+
+        return createdQuestion
+      })
+
+      await deletePendingKeysBestEffort(
+        storage,
+        attachments.map((attachment) => attachment.pendingKey)
+      )
+
+      return ok(created)
+    } catch (error) {
+      await deletePromotedKeysBestEffort(storage, promotedKeys)
+      throw error
+    }
   }
 
   async function list(input: { filters: ListFilters }): Promise<
@@ -113,6 +285,7 @@ export function createQa(deps: { db: Db }) {
         studentId: string
         studentName: string
         answerCount: number
+        attachmentCount: number
       }>
     >
   > {
@@ -181,6 +354,7 @@ export function createQa(deps: { db: Db }) {
         studentId: question.userId,
         studentName: studentTable.name,
         answerCount: question.answerCount,
+        attachmentCount: questionAttachmentCountSql,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
@@ -247,13 +421,88 @@ export function createQa(deps: { db: Db }) {
       .innerJoin(studentTable, eq(answer.userId, studentTable.id))
       .where(eq(answer.questionId, questionId))
       .orderBy(asc(answer.createdAt))
+
+    const answerIds = answers.map((ans) => ans.id)
+    const attachmentRows = await db
+      .select({
+        id: qaAttachment.id,
+        questionId: qaAttachment.questionId,
+        answerId: qaAttachment.answerId,
+        filePath: qaAttachment.filePath,
+        fileName: qaAttachment.fileName,
+        mimeType: qaAttachment.mimeType,
+        fileSize: qaAttachment.fileSize,
+        altText: qaAttachment.altText,
+        sortOrder: qaAttachment.sortOrder,
+      })
+      .from(qaAttachment)
+      .where(
+        answerIds.length > 0
+          ? or(
+              eq(qaAttachment.questionId, questionId),
+              inArray(qaAttachment.answerId, answerIds)
+            )
+          : eq(qaAttachment.questionId, questionId)
+      )
+      .orderBy(
+        asc(qaAttachment.sortOrder),
+        asc(qaAttachment.createdAt),
+        asc(qaAttachment.id)
+      )
+
+    const expiresAt = new Date(
+      Date.now() + READ_URL_TTL_SECONDS * 1000
+    ).toISOString()
+    const attachmentSummaries = await Promise.all(
+      attachmentRows.map(async (row) => {
+        const url = await storage.getDownloadUrl(row.filePath, {
+          expiresIn: READ_URL_TTL_SECONDS,
+          disposition: "inline",
+          fileName: row.fileName,
+        })
+        return {
+          id: row.id,
+          url,
+          expiresAt,
+          mimeType: row.mimeType,
+          fileSize: row.fileSize,
+          altText: row.altText,
+          sortOrder: row.sortOrder,
+          questionId: row.questionId,
+          answerId: row.answerId,
+        } satisfies AttachmentSummary & {
+          questionId: string | null
+          answerId: string | null
+        }
+      })
+    )
+
+    const questionAttachments: AttachmentSummary[] = []
+    const answerAttachments = new Map<string, AttachmentSummary[]>()
+    for (const row of attachmentSummaries) {
+      const {
+        questionId: targetQuestionId,
+        answerId: targetAnswerId,
+        ...summary
+      } = row
+      if (targetQuestionId === questionId) {
+        questionAttachments.push(summary)
+      } else if (targetAnswerId) {
+        const list = answerAttachments.get(targetAnswerId) ?? []
+        list.push(summary)
+        answerAttachments.set(targetAnswerId, list)
+      }
+    }
+
     const answersWithAccepted = answers.map((ans) => ({
       ...ans,
       isAccepted: qRow.acceptedAnswerId === ans.id,
+      attachments: answerAttachments.get(ans.id) ?? [],
     }))
 
     return ok({
       ...qRow,
+      attachments: questionAttachments,
       answers: answersWithAccepted,
     })
   }
@@ -261,48 +510,108 @@ export function createQa(deps: { db: Db }) {
   async function postAnswer(input: PostAnswerInput) {
     const body = input.body?.trim()
 
-    return await db.transaction(async (tx) => {
-      const [existingQuestion] = await tx
-        .select({ id: question.id })
-        .from(question)
-        .where(eq(question.id, input.questionId))
-        .for("update")
+    const [existingQuestion] = await db
+      .select({ id: question.id })
+      .from(question)
+      .where(eq(question.id, input.questionId))
+      .limit(1)
 
-      if (!existingQuestion) {
-        return err("not_found", "Question not found")
-      }
+    if (!existingQuestion) {
+      return err("not_found", "Question not found")
+    }
+    if (!body) {
+      return err("validation", "Answer body is required")
+    }
+    if ((input.attachments?.length ?? 0) > MAX_ATTACHMENTS_PER_TARGET) {
+      return err(
+        "validation",
+        `At most ${MAX_ATTACHMENTS_PER_TARGET} Attachments are allowed`
+      )
+    }
 
-      if (!body) {
-        return err("validation", "Answer body is required")
-      }
-
-      const id = randomUUID()
-      const [createdAnswer] = await tx
-        .insert(answer)
-        .values({
-          id,
-          body,
-          questionId: input.questionId,
-          userId: input.student.id,
-        })
-        .returning()
-
-      if (!createdAnswer) {
-        return err("validation", "Failed to create answer")
-      }
-
-      await tx
-        .update(question)
-        .set({ answerCount: sql`${question.answerCount} + 1` })
-        .where(eq(question.id, input.questionId))
-
-      return ok({
-        ...createdAnswer,
-        studentId: input.student.id,
-        studentName: input.student.name,
-        isAccepted: false,
-      })
+    const prepared = await prepareAttachments({
+      storage,
+      signingSecret,
+      student: input.student,
+      attachments: input.attachments,
     })
+    if (!prepared.ok) {
+      return err(prepared.error.code, prepared.error.message)
+    }
+
+    const attachments = prepared.data
+    const promotedKeys: string[] = []
+    type PostedAnswer = typeof answer.$inferSelect & {
+      studentId: string
+      studentName: string
+      isAccepted: boolean
+    }
+
+    try {
+      const outcome = await db.transaction(
+        async (tx): Promise<Result<PostedAnswer>> => {
+          const [lockedQuestion] = await tx
+            .select({ id: question.id })
+            .from(question)
+            .where(eq(question.id, input.questionId))
+            .for("update")
+
+          if (!lockedQuestion) {
+            return err("not_found", "Question not found")
+          }
+
+          const id = randomUUID()
+          const [createdAnswer] = await tx
+            .insert(answer)
+            .values({
+              id,
+              body,
+              questionId: input.questionId,
+              userId: input.student.id,
+            })
+            .returning()
+
+          if (!createdAnswer) {
+            return err("validation", "Failed to create answer")
+          }
+
+          await tx
+            .update(question)
+            .set({ answerCount: sql`${question.answerCount} + 1` })
+            .where(eq(question.id, input.questionId))
+
+          await promoteAttachments({
+            tx,
+            target: "answer",
+            targetId: id,
+            attachments,
+            promotedKeys,
+          })
+
+          return ok({
+            ...createdAnswer,
+            studentId: input.student.id,
+            studentName: input.student.name,
+            isAccepted: false,
+          })
+        }
+      )
+
+      if (!outcome.ok) {
+        await deletePromotedKeysBestEffort(storage, promotedKeys)
+        return err(outcome.error.code, outcome.error.message)
+      }
+
+      await deletePendingKeysBestEffort(
+        storage,
+        attachments.map((attachment) => attachment.pendingKey)
+      )
+
+      return outcome
+    } catch (error) {
+      await deletePromotedKeysBestEffort(storage, promotedKeys)
+      throw error
+    }
   }
 
   async function accept(input: AcceptAnswerInput) {
@@ -369,6 +678,7 @@ export function createQa(deps: { db: Db }) {
     ask,
     answer: postAnswer,
     accept,
+    createAttachmentUploadIntent,
   }
 }
 

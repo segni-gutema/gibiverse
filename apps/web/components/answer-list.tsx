@@ -5,6 +5,7 @@ import { Check, CheckCircle2 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { AnswerComposer } from "./answer-composer"
+import { AttachmentGallery } from "./attachment-gallery"
 import { client } from "@gibiverse/api-client"
 import {
   canAcceptAnswer,
@@ -22,6 +23,7 @@ interface AnswerListProps {
   initialAcceptedAnswerId: string | null
   answers: AnswerMetadata[]
   renderedBodies: Record<string, React.ReactNode>
+  questionTitle: string
 }
 
 export function AnswerList({
@@ -30,6 +32,7 @@ export function AnswerList({
   initialAcceptedAnswerId,
   answers,
   renderedBodies,
+  questionTitle,
 }: AnswerListProps) {
   const [acceptedAnswerId, setAcceptedAnswerId] = React.useState<string | null>(
     initialAcceptedAnswerId
@@ -188,6 +191,15 @@ export function AnswerList({
                   >
                     {renderedBodies[ans.id]}
                   </div>
+
+                  <AttachmentGallery
+                    attachments={ans.attachments}
+                    fallback={{
+                      kind: "answer",
+                      authorName: ans.studentName,
+                    }}
+                    testId={`answer-attachment-gallery-${ans.id}`}
+                  />
                 </div>
               </article>
             )
@@ -200,6 +212,8 @@ export function AnswerList({
         <AnswerComposer
           questionId={questionId}
           isAuthenticated={Boolean(session?.user)}
+          questionTitle={questionTitle}
+          authorName={session?.user?.name ?? ""}
         />
       </div>
     </section>

@@ -5,6 +5,7 @@ import {
   askQuestionSchema,
   postAnswerSchema,
   acceptAnswerSchema,
+  attachmentUploadIntentSchema,
 } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
 import { validationErrorHandler } from "../lib/validation.js"
@@ -80,6 +81,36 @@ export function createQuestionRoutes({ qa }: QaDeps) {
       }
     )
     .post(
+      "/attachments/upload-intent",
+      requireAuth,
+      zValidator(
+        "json",
+        attachmentUploadIntentSchema,
+        validationErrorHandler("Invalid Attachment upload intent")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        if (!user) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const payload = c.req.valid("json")
+        const result = await qa.createAttachmentUploadIntent({
+          student: { id: user.id, name: user.name },
+          ...payload,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data, 200)
+      }
+    )
+    .post(
       "/:id/answers",
       requireAuth,
       zValidator(
@@ -94,12 +125,13 @@ export function createQuestionRoutes({ qa }: QaDeps) {
         }
 
         const questionId = c.req.param("id")
-        const { body } = c.req.valid("json")
+        const { body, attachments } = c.req.valid("json")
 
         const result = await qa.answer({
           student: { id: user.id, name: user.name },
           questionId,
           body,
+          attachments,
         })
 
         if (!result.ok) {

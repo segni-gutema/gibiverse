@@ -4,6 +4,10 @@ import db from "../../src/db/index.js"
 import { answer, question } from "../../src/db/schema/question.js"
 import { createQa } from "../../src/modules/qa/index.js"
 import {
+  InMemoryStorage,
+  TEST_SIGNING_SECRET,
+} from "./course-material-helpers.js"
+import {
   createTestScope,
   seedAcademicHierarchy,
   seedQuestion,
@@ -11,7 +15,8 @@ import {
 } from "./fixtures.js"
 import { registerQuestionCleanup, seedAnswer } from "./qa-helpers.js"
 
-const qa = createQa({ db })
+const storage = new InMemoryStorage()
+const qa = createQa({ db, storage, signingSecret: TEST_SIGNING_SECRET })
 
 describe("Q&A domain module integration", () => {
   it("ask creates a Question for a Course", async () => {
@@ -401,7 +406,11 @@ describe("Q&A domain module integration", () => {
       },
     })
 
-    const failingQa = createQa({ db: failingDb })
+    const failingQa = createQa({
+      db: failingDb,
+      storage,
+      signingSecret: TEST_SIGNING_SECRET,
+    })
 
     await expect(
       failingQa.answer({

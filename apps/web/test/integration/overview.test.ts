@@ -51,6 +51,7 @@ test("overview returns parsed JSON payload when response is ok", async () => {
         studentId: "s-1",
         studentName: "Ada Lovelace",
         answerCount: 2,
+        attachmentCount: 0,
       },
     ],
   }

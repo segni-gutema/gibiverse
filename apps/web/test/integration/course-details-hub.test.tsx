@@ -72,6 +72,7 @@ const QUESTION_1: QuestionSummary = {
   title: "How do balanced trees rotate?",
   body: "Explain AVL rotations with an example.",
   answerCount: 2,
+  attachmentCount: 0,
   createdAt: "2026-12-02T00:00:00.000Z",
 }
 

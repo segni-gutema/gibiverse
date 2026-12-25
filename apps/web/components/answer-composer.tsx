@@ -5,7 +5,12 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Send } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
-import { MarkdownComposer } from "./markdown-composer"
+import {
+  MarkdownComposer,
+  composerAttachmentToUploadInput,
+  type ComposerAttachment,
+} from "./markdown-composer"
+import { answerAttachmentFallbackAltText } from "@/lib/attachments"
 import { client } from "@gibiverse/api-client"
 import { postAnswerSchema } from "@gibiverse/shared/validation"
 import { MAX_QA_BODY_LENGTH } from "@gibiverse/shared/types"
@@ -14,12 +19,16 @@ import type { AnswerItem } from "@/app/questions/presentation"
 interface AnswerComposerProps {
   questionId: string
   isAuthenticated: boolean
-  onAnswerSubmitted?: (answer: AnswerItem) => void
+  questionTitle?: string
+  authorName?: string
+  onAnswerSubmitted?: (answer: Omit<AnswerItem, "attachments">) => void
 }
 
 export function AnswerComposer({
   questionId,
   isAuthenticated,
+  questionTitle = "",
+  authorName = "",
   onAnswerSubmitted,
 }: AnswerComposerProps) {
   const router = useRouter()
@@ -27,12 +36,38 @@ export function AnswerComposer({
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [composerRevision, setComposerRevision] = React.useState(0)
+  const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
+
+  const isUploadingAttachment = attachments.some(
+    (attachment) => attachment.status === "uploading"
+  )
+  const hasAttachmentError = attachments.some(
+    (attachment) => attachment.status === "error"
+  )
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
 
-    const validation = postAnswerSchema.safeParse({ body })
+    if (isUploadingAttachment) {
+      setError("Wait for images to finish uploading.")
+      return
+    }
+    if (hasAttachmentError) {
+      setError("Remove the failed image before posting.")
+      return
+    }
+
+    const attachmentPayload = attachments
+      .map(composerAttachmentToUploadInput)
+      .filter((attachment) => attachment !== null)
+
+    const validation = postAnswerSchema.safeParse({
+      body,
+      ...(attachmentPayload.length > 0
+        ? { attachments: attachmentPayload }
+        : {}),
+    })
     if (!validation.success) {
       setError(
         validation.error.issues[0]?.message ?? "Please enter your answer."
@@ -54,8 +89,9 @@ export function AnswerComposer({
         throw new Error(data?.error || "Failed to post answer.")
       }
 
-      const created = (await res.json()) as AnswerItem
+      const created = (await res.json()) as Omit<AnswerItem, "attachments">
       setBody("")
+      setAttachments([])
       setComposerRevision((revision) => revision + 1)
       onAnswerSubmitted?.(created)
       router.refresh()
@@ -115,12 +151,25 @@ export function AnswerComposer({
         previewTestId="answer-preview-pane"
         writeTabTestId="tab-write"
         previewTabTestId="tab-preview"
+        attachments={attachments}
+        onAttachmentsChange={setAttachments}
+        attachmentAltTextFallback={(index) =>
+          answerAttachmentFallbackAltText(
+            index,
+            authorName || questionTitle || "student"
+          )
+        }
       />
 
       <div className="flex justify-end">
         <Button
           type="submit"
-          disabled={isSubmitting || !body.trim()}
+          disabled={
+            isSubmitting ||
+            !body.trim() ||
+            isUploadingAttachment ||
+            hasAttachmentError
+          }
           data-testid="submit-answer-button"
         >
           <Send className="size-3.5" data-icon="inline-start" />

@@ -198,3 +198,120 @@ test.describe("Q&A Markdown/LaTeX, sanitization, and dedicated Ask/Answer flows"
     ).toBe(false)
   })
 })
+
+test.describe("Q&A Attachment upload, gallery, lightbox, and card count", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop-chromium",
+      "Q&A Attachment journey runs on desktop-chromium"
+    )
+  })
+
+  test("Student uploads images to a Question, sees the card count pill, detail gallery, and keyboard lightbox", async ({
+    page,
+    seedStudent,
+  }) => {
+    const uniqueId = crypto.randomUUID().slice(0, 8)
+    const questionTitle = `E2E Attachment Question ${uniqueId}`
+    const student = await seedStudent()
+    await signInStudentViaUi(page, student)
+
+    await page.goto("/questions/ask")
+    const form = page.getByTestId("ask-question-form")
+    await expect(form).toBeVisible()
+    await selectSeededCourse(page)
+    await form.getByLabel("Title").fill(questionTitle)
+    await form
+      .getByLabel("Question body")
+      .fill("Here are two diagrams for the circuit question.")
+
+    const pngBuffer = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64"
+    )
+    await form.getByTestId("attachment-file-input").setInputFiles([
+      {
+        name: "diagram-one.png",
+        mimeType: "image/png",
+        buffer: pngBuffer,
+      },
+      {
+        name: "diagram-two.png",
+        mimeType: "image/png",
+        buffer: pngBuffer,
+      },
+    ])
+
+    await expect(form.getByTestId("attachment-chip-0")).toBeVisible()
+    await expect(form.getByTestId("attachment-chip-1")).toBeVisible()
+    await expect(form.locator('[aria-label="Uploading image"]')).toHaveCount(0)
+    await expect(form.getByTestId("attachment-add-tile")).toBeVisible()
+
+    await form
+      .getByRole("button", { name: "Select image 1: diagram-one.png" })
+      .click()
+    await form.getByTestId("attachment-alt-input").fill("First diagram")
+    await form
+      .getByRole("button", { name: "Select image 2: diagram-two.png" })
+      .click()
+    await form.getByTestId("attachment-alt-input").fill("Second diagram")
+
+    await form.getByRole("button", { name: "Post Question" }).click()
+    await page.waitForURL(/\/questions$/)
+
+    const card = page
+      .locator('[data-testid^="question-card-"]')
+      .filter({ hasText: questionTitle })
+    await expect(card).toBeVisible()
+    const countPill = card.locator(
+      '[data-testid^="question-card-attachment-count-"]'
+    )
+    await expect(countPill).toContainText("2")
+    await expect(card.locator("img")).toHaveCount(0)
+
+    await card.getByRole("link", { name: questionTitle }).click()
+    await page.waitForURL(/\/questions\/[^/]+$/)
+
+    const gallery = page.getByTestId("question-attachment-gallery")
+    await expect(gallery.getByTestId("attachment-image-0")).toBeVisible()
+    await expect(gallery.getByTestId("attachment-image-1")).toBeVisible()
+    await expect(gallery.getByText("First diagram")).toBeVisible()
+    await expect(gallery.getByText("Second diagram")).toBeVisible()
+
+    await gallery.getByTestId("attachment-open-0").click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId("lightbox-image")).toHaveAttribute(
+      "src",
+      /\/api\/files\//
+    )
+    await expect(dialog.getByText("1 / 2")).toBeVisible()
+    await expect(dialog.getByTestId("lightbox-caption")).toHaveText(
+      "First diagram"
+    )
+    const originalLink = dialog.getByTestId("lightbox-open-original")
+    const firstHref = await originalLink.getAttribute("href")
+    expect(firstHref).toBeTruthy()
+    expect(firstHref).toContain("disposition=inline")
+
+    await page.keyboard.press("ArrowRight")
+    await expect(dialog.getByText("2 / 2")).toBeVisible()
+    await expect(dialog.getByTestId("lightbox-caption")).toHaveText(
+      "Second diagram"
+    )
+    await expect(dialog.getByTestId("lightbox-image")).toHaveAttribute(
+      "src",
+      /diagram-two\.png/
+    )
+    await page.keyboard.press("ArrowLeft")
+    await expect(dialog.getByText("1 / 2")).toBeVisible()
+
+    const downloadRes = await page.request.get(firstHref!)
+    expect(downloadRes.status()).toBe(200)
+    expect(downloadRes.headers()["content-type"]).toBe("image/png")
+    expect(Buffer.from(await downloadRes.body())).toEqual(pngBuffer)
+
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+  })
+})

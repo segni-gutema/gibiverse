@@ -48,6 +48,7 @@ const INITIAL_QUESTIONS: CatalogQuestion[] = [
     title: "Binary search edge cases",
     body: "How to avoid integer overflow?",
     answerCount: 1,
+    attachmentCount: 0,
     createdAt: "2026-11-10T12:00:00.000Z",
   },
 ]

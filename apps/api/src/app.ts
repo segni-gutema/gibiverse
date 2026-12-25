@@ -51,7 +51,11 @@ export function createApp(deps: AppDeps = {}) {
     storage: resolvedStorage,
     signingSecret: env.betterAuth.secret,
   })
-  const qa = createQa({ db: resolvedDb })
+  const qa = createQa({
+    db: resolvedDb,
+    storage: resolvedStorage,
+    signingSecret: env.betterAuth.secret,
+  })
   const search = createSearch({ db: resolvedDb })
   const overview = createOverview({ db: resolvedDb })
 

@@ -4,6 +4,7 @@ import { user as student } from "../../db/schema/auth.js"
 import { question } from "../../db/schema/question.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
 import { ok, type Db, type Result, type DomainError } from "../../lib/result.js"
+import { questionAttachmentCountSql } from "../qa/attachments.js"
 
 export type { DomainError as OverviewError }
 export type OverviewResult<T> = Result<T>
@@ -76,6 +77,7 @@ export function createOverview(deps: { db: Db }) {
           studentId: question.userId,
           studentName: student.name,
           answerCount: question.answerCount,
+          attachmentCount: questionAttachmentCountSql,
         })
         .from(question)
         .innerJoin(course, eq(question.courseId, course.id))

@@ -18,7 +18,7 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
   if (emails.length === 0) return
   const pool = getDbPool()
   const client = await pool.connect()
-  let uploadedFilePaths: string[] = []
+  const uploadedFilePaths: string[] = []
   try {
     await client.query("BEGIN")
 
@@ -29,6 +29,24 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
     const userIds = rows.map((row) => row.id)
 
     if (userIds.length > 0) {
+      const { rows: attachmentRows } = await client.query<{
+        file_path: string
+      }>(
+        `SELECT file_path FROM qa_attachment
+         WHERE question_id IN (
+                 SELECT id FROM question WHERE user_id = ANY($1::text[])
+               )
+            OR answer_id IN (
+                 SELECT id FROM answer
+                 WHERE user_id = ANY($1::text[])
+                    OR question_id IN (
+                         SELECT id FROM question WHERE user_id = ANY($1::text[])
+                       )
+               )`,
+        [userIds]
+      )
+      uploadedFilePaths.push(...attachmentRows.map((row) => row.file_path))
+
       await client.query(
         `UPDATE question
          SET accepted_answer_id = NULL
@@ -62,7 +80,7 @@ export async function deleteStudentsByEmails(emails: string[]): Promise<void> {
         "SELECT file_path FROM course_material WHERE user_id = ANY($1::text[])",
         [userIds]
       )
-      uploadedFilePaths = materialRows.map((row) => row.file_path)
+      uploadedFilePaths.push(...materialRows.map((row) => row.file_path))
 
       await client.query(
         "DELETE FROM course_material WHERE user_id = ANY($1::text[])",
@@ -96,9 +114,18 @@ async function removeUploadedFiles(relativePaths: string[]): Promise<void> {
         return
       }
       await fs.rm(targetPath, { force: true }).catch(() => {})
-      const parentDir = path.dirname(targetPath)
-      if (parentDir !== baseDir) {
-        await fs.rmdir(parentDir).catch(() => {})
+      await fs.rm(`${targetPath}.meta.json`, { force: true }).catch(() => {})
+      let parentDir = path.dirname(targetPath)
+      while (
+        parentDir !== baseDir &&
+        parentDir.startsWith(`${baseDir}${path.sep}`)
+      ) {
+        try {
+          await fs.rmdir(parentDir)
+        } catch {
+          break
+        }
+        parentDir = path.dirname(parentDir)
       }
     })
   )

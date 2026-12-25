@@ -4,6 +4,7 @@ import { ArrowLeft, MessageCircle } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { AnswerList, type AnswerMetadata } from "./answer-list"
+import { AttachmentGallery } from "./attachment-gallery"
 import { MarkdownContent } from "./markdown-content"
 import {
   formatDetailDate,
@@ -85,6 +86,12 @@ export function QuestionDiscussion({
           <div className="mt-6" data-testid="question-body">
             <MarkdownContent content={question.body} className="text-base" />
           </div>
+
+          <AttachmentGallery
+            attachments={question.attachments}
+            fallback={{ kind: "question", title: question.title }}
+            testId="question-attachment-gallery"
+          />
         </div>
       </article>
 
@@ -94,6 +101,7 @@ export function QuestionDiscussion({
         initialAcceptedAnswerId={question.acceptedAnswerId}
         answers={answers}
         renderedBodies={renderedBodies}
+        questionTitle={question.title}
       />
     </div>
   )

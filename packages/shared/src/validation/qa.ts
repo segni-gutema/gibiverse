@@ -5,6 +5,7 @@ import {
   MAX_QUESTION_TITLE_LENGTH,
   QUESTION_SORT_OPTIONS,
 } from "../types/qa"
+import { attachmentsInputSchema } from "./attachment"
 import {
   optionalBooleanQueryParam,
   optionalLimitQueryParam,
@@ -51,6 +52,7 @@ export const askQuestionSchema = z.object({
       MAX_QA_BODY_LENGTH,
       `Question body must be at most ${MAX_QA_BODY_LENGTH} characters`
     ),
+  attachments: attachmentsInputSchema.optional(),
 })
 export type AskQuestionPayload = z.infer<typeof askQuestionSchema>
 
@@ -66,6 +68,7 @@ export const postAnswerSchema = z.object({
       MAX_QA_BODY_LENGTH,
       `Answer body must be at most ${MAX_QA_BODY_LENGTH} characters`
     ),
+  attachments: attachmentsInputSchema.optional(),
 })
 export type PostAnswerPayload = z.infer<typeof postAnswerSchema>
 

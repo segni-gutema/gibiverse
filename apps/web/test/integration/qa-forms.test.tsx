@@ -335,6 +335,7 @@ describe("AnswerComposer (MSW POST /api/questions/:id/answers)", () => {
             studentName: "Abebe Bikila",
             body: body.body,
             isAccepted: false,
+            attachments: [],
             createdAt: "2026-12-01T10:00:00.000Z",
             updatedAt: "2026-12-01T10:00:00.000Z",
           },
@@ -417,6 +418,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
     acceptedAnswerId: null,
     createdAt: "2026-12-01T10:00:00.000Z",
     updatedAt: "2026-12-01T10:00:00.000Z",
+    attachments: [],
     answers: [
       {
         id: "ans-1",
@@ -425,6 +427,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
         studentName: "Tigist Haile",
         body: "Memoization is top-down; tabulation is bottom-up.",
         isAccepted: false,
+        attachments: [],
         createdAt: "2026-12-01T11:00:00.000Z",
         updatedAt: "2026-12-01T11:00:00.000Z",
       },

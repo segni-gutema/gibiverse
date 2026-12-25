@@ -29,6 +29,7 @@ import { course, university } from "../../db/schema/academic.js"
 import { user as studentTable } from "../../db/schema/auth.js"
 import { question } from "../../db/schema/question.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
+import { questionAttachmentCountSql } from "../qa/attachments.js"
 import {
   courseWithCounts,
   formatCourseSummary,
@@ -470,6 +471,7 @@ export function createSearch(deps: { db: Db }) {
         studentId: question.userId,
         studentName: sql<string>`COALESCE(${studentTable.name}, 'Deleted User')`,
         answerCount: question.answerCount,
+        attachmentCount: questionAttachmentCountSql,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))

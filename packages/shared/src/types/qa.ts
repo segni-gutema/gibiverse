@@ -18,6 +18,7 @@ export type QuestionSummary = {
   studentId: string
   studentName: string
   answerCount: number
+  attachmentCount: number
 }
 
 /**

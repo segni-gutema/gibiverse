@@ -131,3 +131,43 @@ test("QuestionCard falls back to studentName when authorName is absent", () => {
     /Kalkidan Tesfaye/
   )
 })
+
+test("QuestionCard shows a lightweight Attachment count pill only when attachments exist", () => {
+  const { rerender } = render(
+    <QuestionCard
+      question={{
+        id: "q-attach-0",
+        title: "Question without images",
+        course: { id: "c-1", code: "CS301", name: "Operating Systems" },
+        answerCount: 0,
+        attachmentCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-attach-0"
+    />
+  )
+
+  expect(
+    screen.queryByTestId("question-card-attachment-count-q-attach-0")
+  ).not.toBeInTheDocument()
+
+  rerender(
+    <QuestionCard
+      question={{
+        id: "q-attach-2",
+        title: "Question with images",
+        course: { id: "c-1", code: "CS301", name: "Operating Systems" },
+        answerCount: 1,
+        attachmentCount: 3,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-attach-2"
+    />
+  )
+
+  const card = screen.getByTestId("question-card-q-attach-2")
+  const pill = screen.getByTestId("question-card-attachment-count-q-attach-2")
+  expect(pill).toHaveTextContent("3")
+  expect(pill.querySelector("svg")).not.toBeNull()
+  expect(card.querySelectorAll("img")).toHaveLength(0)
+})

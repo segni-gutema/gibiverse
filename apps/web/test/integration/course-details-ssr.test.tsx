@@ -76,6 +76,7 @@ const QUESTION = {
   title: "How does page replacement work?",
   body: "Explain LRU.",
   answerCount: 1,
+  attachmentCount: 0,
   createdAt: "2026-12-02T00:00:00.000Z",
 }
 

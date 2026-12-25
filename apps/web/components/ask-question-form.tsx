@@ -7,7 +7,12 @@ import { Button } from "@gibiverse/ui/components/button"
 import { Input } from "@gibiverse/ui/components/input"
 import { Label } from "@gibiverse/ui/components/label"
 import { CoursePicker } from "@/components/course-picker"
-import { MarkdownComposer } from "@/components/markdown-composer"
+import {
+  MarkdownComposer,
+  composerAttachmentToUploadInput,
+  type ComposerAttachment,
+} from "@/components/markdown-composer"
+import { questionAttachmentFallbackAltText } from "@/lib/attachments"
 import { client } from "@gibiverse/api-client"
 import {
   MAX_QA_BODY_LENGTH,
@@ -38,14 +43,38 @@ export function AskQuestionForm({
   )
   const [error, setError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [attachments, setAttachments] = React.useState<ComposerAttachment[]>([])
+
+  const isUploadingAttachment = attachments.some(
+    (attachment) => attachment.status === "uploading"
+  )
+  const hasAttachmentError = attachments.some(
+    (attachment) => attachment.status === "error"
+  )
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (isUploadingAttachment) {
+      setError("Wait for images to finish uploading.")
+      return
+    }
+    if (hasAttachmentError) {
+      setError("Remove the failed image before posting.")
+      return
+    }
+
+    const attachmentPayload = attachments
+      .map(composerAttachmentToUploadInput)
+      .filter((attachment) => attachment !== null)
 
     const validation = askQuestionSchema.safeParse({
       courseId: courseId ?? "",
       title,
       body,
+      ...(attachmentPayload.length > 0
+        ? { attachments: attachmentPayload }
+        : {}),
     })
 
     if (!validation.success) {
@@ -67,6 +96,7 @@ export function AskQuestionForm({
         } | null
         throw new Error(errorData?.error || "Could not post question")
       }
+      setAttachments([])
       router.push("/questions")
       router.refresh()
     } catch (err) {
@@ -127,6 +157,11 @@ export function AskQuestionForm({
         previewTestId="question-preview-pane"
         writeTabTestId="question-tab-write"
         previewTabTestId="question-tab-preview"
+        attachments={attachments}
+        onAttachmentsChange={setAttachments}
+        attachmentAltTextFallback={(index) =>
+          questionAttachmentFallbackAltText(index, title)
+        }
       />
 
       {error ? (
@@ -144,7 +179,10 @@ export function AskQuestionForm({
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          disabled={isSubmitting || isUploadingAttachment || hasAttachmentError}
+        >
           <Send className="size-3.5" data-icon="inline-start" />
           {isSubmitting ? "Posting…" : "Post Question"}
         </Button>

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { MessageCircle } from "lucide-react"
+import { ImageIcon, MessageCircle } from "lucide-react"
 import { cn } from "@gibiverse/ui/lib/utils"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { formatRelativeUploadDate } from "@/lib/formatters"
@@ -23,6 +23,7 @@ export interface QuestionCardItem {
     name?: string
   } | null
   answerCount: number
+  attachmentCount?: number
   createdAt: string | Date
 }
 
@@ -46,6 +47,7 @@ export function QuestionCard({
     typeof question.createdAt === "string"
       ? question.createdAt
       : question.createdAt.toISOString()
+  const attachmentCount = question.attachmentCount ?? 0
 
   return (
     <article
@@ -100,11 +102,25 @@ export function QuestionCard({
           </p>
         ) : null}
 
-        <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2 text-xs text-muted-foreground">
-          <span>Asked by {authorName}</span>
-          <time dateTime={createdAtStr}>
-            {formatRelativeUploadDate(createdAtStr)}
-          </time>
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground">
+          <span className="min-w-0 truncate">Asked by {authorName}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {attachmentCount > 0 ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                data-testid={`question-card-attachment-count-${question.id}`}
+                aria-label={`${attachmentCount} ${
+                  attachmentCount === 1 ? "image" : "images"
+                }`}
+              >
+                <ImageIcon className="size-3" aria-hidden="true" />
+                <span>{attachmentCount}</span>
+              </span>
+            ) : null}
+            <time dateTime={createdAtStr}>
+              {formatRelativeUploadDate(createdAtStr)}
+            </time>
+          </div>
         </div>
       </div>
     </article>
