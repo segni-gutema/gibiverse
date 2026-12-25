@@ -50,10 +50,12 @@ export function CourseMaterialEditDialog({
   open,
   onOpenChange,
   courseMaterial,
+  onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   courseMaterial: EditableCourseMaterial
+  onSaved?: () => void
 }) {
   const router = useRouter()
   const [title, setTitle] = React.useState(courseMaterial.title)
@@ -182,7 +184,11 @@ export function CourseMaterialEditDialog({
         throw new Error(body?.error || "Could not update course material")
       }
       handleOpenChange(false)
-      router.refresh()
+      if (onSaved) {
+        onSaved()
+      } else {
+        router.refresh()
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not update course material"

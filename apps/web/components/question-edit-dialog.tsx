@@ -43,10 +43,12 @@ export function QuestionEditDialog({
   open,
   onOpenChange,
   question,
+  onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   question: EditableQuestion
+  onSaved?: () => void
 }) {
   const router = useRouter()
   const [title, setTitle] = React.useState(question.title)
@@ -189,7 +191,11 @@ export function QuestionEditDialog({
         throw new Error(body?.error || "Could not update question")
       }
       handleOpenChange(false)
-      router.refresh()
+      if (onSaved) {
+        onSaved()
+      } else {
+        router.refresh()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update question")
     } finally {

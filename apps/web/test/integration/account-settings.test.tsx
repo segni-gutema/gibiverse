@@ -187,7 +187,7 @@ describe("AccountSettingsClient (MSW)", () => {
         "selam@aau.edu.et"
       )
     })
-    await user.click(screen.getByRole("button", { name: "Close" }))
+    await user.click(screen.getByText("Close", { selector: "button" }))
 
     // Set password -> unlocks Unlink Google and switches to Change Password
     await user.type(screen.getByLabelText("New Password"), "StrongPass123!")

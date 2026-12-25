@@ -17,10 +17,12 @@ export function QuestionDeleteDialog({
   open,
   onOpenChange,
   question,
+  onDeleted,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   question: { id: string; title: string; answerCount: number }
+  onDeleted?: (id: string) => void
 }) {
   const router = useRouter()
   const [error, setError] = React.useState<string | null>(null)
@@ -58,9 +60,14 @@ export function QuestionDeleteDialog({
         } | null
         throw new Error(body?.error || "Could not delete question")
       }
+      const deletedId = question.id
       handleOpenChange(false)
-      router.push("/questions")
-      router.refresh()
+      if (onDeleted) {
+        onDeleted(deletedId)
+      } else {
+        router.push("/questions")
+        router.refresh()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete question")
       setIsDeleting(false)

@@ -17,10 +17,12 @@ export function CourseMaterialDeleteDialog({
   open,
   onOpenChange,
   courseMaterial,
+  onDeleted,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   courseMaterial: { id: string; title: string }
+  onDeleted?: (id: string) => void
 }) {
   const router = useRouter()
   const [error, setError] = React.useState<string | null>(null)
@@ -55,9 +57,14 @@ export function CourseMaterialDeleteDialog({
         } | null
         throw new Error(body?.error || "Could not delete course material")
       }
+      const deletedId = courseMaterial.id
       handleOpenChange(false)
-      router.push("/course-materials")
-      router.refresh()
+      if (onDeleted) {
+        onDeleted(deletedId)
+      } else {
+        router.push("/course-materials")
+        router.refresh()
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not delete course material"

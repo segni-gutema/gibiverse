@@ -21,6 +21,7 @@ export type AnswerEditFormProps = {
   answer: AnswerItem
   onCancel: () => void
   onSaved: (answer: AnswerItem) => void
+  skipRouterRefresh?: boolean
 }
 
 export function AnswerEditForm({
@@ -29,6 +30,7 @@ export function AnswerEditForm({
   answer,
   onCancel,
   onSaved,
+  skipRouterRefresh = false,
 }: AnswerEditFormProps) {
   const router = useRouter()
   const [body, setBody] = React.useState(answer.body)
@@ -102,7 +104,9 @@ export function AnswerEditForm({
       }
       const updated = (await res.json()) as AnswerItem
       onSaved(updated)
-      router.refresh()
+      if (!skipRouterRefresh) {
+        router.refresh()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update answer")
     } finally {

@@ -20,12 +20,14 @@ import {
 } from "./email/index.js"
 import { createAcademic } from "./modules/academic/index.js"
 import { createCourseMaterials } from "./modules/course-materials/index.js"
+import { createDashboard } from "./modules/dashboard/index.js"
 import { createQa } from "./modules/qa/index.js"
 import { createSearch } from "./modules/search/index.js"
 import { createOverview } from "./modules/overview/index.js"
 import { createStorage, type StorageProvider } from "./storage/index.js"
 import { createAcademicRoutes } from "./routes/academic.js"
 import { createAccountRoutes } from "./routes/account.js"
+import { createDashboardRoutes } from "./routes/dashboard.js"
 import { createQuestionRoutes } from "./routes/questions.js"
 import { createCourseMaterialRoutes } from "./routes/course-materials.js"
 import { createFileRoutes } from "./routes/files.js"
@@ -55,6 +57,10 @@ export function createApp(deps: AppDeps = {}) {
     db: resolvedDb,
     storage: resolvedStorage,
     signingSecret: env.betterAuth.secret,
+  })
+  const dashboard = createDashboard({
+    db: resolvedDb,
+    storage: resolvedStorage,
   })
   const qa = createQa({
     db: resolvedDb,
@@ -211,6 +217,7 @@ export function createApp(deps: AppDeps = {}) {
   const routes = app
     .route("/api", createAcademicRoutes({ academic }))
     .route("/api/account", createAccountRoutes())
+    .route("/api/dashboard", createDashboardRoutes({ dashboard }))
     .route(
       "/api/course-materials",
       createCourseMaterialRoutes({ courseMaterials })

@@ -20,6 +20,7 @@ export function AnswerDeleteDialog({
   answer,
   isAccepted,
   onDeleted,
+  skipRouterRefresh = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -27,6 +28,7 @@ export function AnswerDeleteDialog({
   answer: { id: string; studentName: string } | null
   isAccepted: boolean
   onDeleted?: (answerId: string) => void
+  skipRouterRefresh?: boolean
 }) {
   const router = useRouter()
   const [error, setError] = React.useState<string | null>(null)
@@ -67,7 +69,9 @@ export function AnswerDeleteDialog({
       const deletedAnswerId = answer.id
       handleOpenChange(false)
       onDeleted?.(deletedAnswerId)
-      router.refresh()
+      if (!skipRouterRefresh) {
+        router.refresh()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete answer")
       setIsDeleting(false)
