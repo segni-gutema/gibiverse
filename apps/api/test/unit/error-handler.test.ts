@@ -14,6 +14,7 @@ function makeFakeUser(overrides: Partial<AuthUser> = {}): AuthUser {
     name: "Ada",
     email: "ada@example.com",
     emailVerified: true,
+    role: "student",
     createdAt: now,
     updatedAt: now,
     ...overrides,

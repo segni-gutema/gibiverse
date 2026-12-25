@@ -16,9 +16,7 @@ export const question = pgTable("question", {
   courseId: text("course_id")
     .notNull()
     .references(() => course.id),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   acceptedAnswerId: text("accepted_answer_id").references(
     (): AnyPgColumn => answer.id,
     {
@@ -40,9 +38,7 @@ export const answer = pgTable("answer", {
   questionId: text("question_id")
     .notNull()
     .references(() => question.id, { onDelete: "cascade" }),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()

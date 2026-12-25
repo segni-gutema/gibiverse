@@ -13,6 +13,8 @@ import {
   Library,
   MessageSquareQuote,
   Search,
+  LayoutDashboard,
+  Settings,
 } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
 import { Input } from "@gibiverse/ui/components/input"
@@ -270,6 +272,27 @@ export function Header() {
                       {student.email}
                     </p>
                   </div>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setAvatarMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+                    role="menuitem"
+                    data-testid="header-contributions-link"
+                  >
+                    <LayoutDashboard className="size-4 text-muted-foreground" />
+                    <span>Contributions</span>
+                  </Link>
+                  <Link
+                    href="/dashboard/account"
+                    onClick={() => setAvatarMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+                    role="menuitem"
+                    data-testid="header-account-settings-link"
+                  >
+                    <Settings className="size-4 text-muted-foreground" />
+                    <span>Account Settings</span>
+                  </Link>
+                  <div className="my-1 border-t border-border" />
                   <button
                     type="button"
                     onClick={handleSignOut}
@@ -357,7 +380,7 @@ export function Header() {
 
           <div className="border-t border-border pt-3">
             {student ? (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="flex items-center gap-3 px-3 py-1">
                   <StudentAvatar student={student} size="md" />
                   <div className="min-w-0 flex-1">
@@ -368,6 +391,24 @@ export function Header() {
                       {student.email}
                     </p>
                   </div>
+                </div>
+                <div className="flex flex-col gap-1 border-y border-border py-2">
+                  <Link
+                    href="/dashboard"
+                    className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                    data-testid="mobile-contributions-link"
+                  >
+                    <LayoutDashboard className="size-4 text-muted-foreground" />
+                    <span>Contributions</span>
+                  </Link>
+                  <Link
+                    href="/dashboard/account"
+                    className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                    data-testid="mobile-account-settings-link"
+                  >
+                    <Settings className="size-4 text-muted-foreground" />
+                    <span>Account Settings</span>
+                  </Link>
                 </div>
                 <Button
                   variant="outline"

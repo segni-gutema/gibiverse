@@ -1,8 +1,11 @@
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import { eq, or } from "drizzle-orm"
+import { DEFAULT_USER_ROLE } from "@gibiverse/shared/types"
 import defaultDb from "../db/index.js"
 import * as schema from "../db/schema/index.js"
 import {
+  buildDeleteAccountEmail,
   buildPasswordResetEmail,
   buildVerificationEmail,
   defaultEmailProvider,
@@ -31,6 +34,50 @@ export function createAuth(options: CreateAuthOptions = {}) {
         verification: schema.verification,
       },
     }),
+    user: {
+      additionalFields: {
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: DEFAULT_USER_ROLE,
+          input: false,
+        },
+      },
+      deleteUser: {
+        enabled: true,
+        sendDeleteAccountVerification: async ({ user, url }) => {
+          dispatchEmail(
+            resolvedEmail,
+            buildDeleteAccountEmail({
+              to: user.email,
+              url,
+              userName: user.name,
+            })
+          )
+        },
+        afterDelete: async (deletedUser) => {
+          await resolvedDb
+            .delete(schema.verification)
+            .where(
+              or(
+                eq(schema.verification.value, deletedUser.id),
+                eq(schema.verification.identifier, deletedUser.email),
+                eq(
+                  schema.verification.identifier,
+                  deletedUser.email.toLowerCase()
+                )
+              )
+            )
+        },
+      },
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google"],
+        allowDifferentEmails: false,
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,

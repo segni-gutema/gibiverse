@@ -1,5 +1,8 @@
+import crypto from "node:crypto"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
+import { isAPIError } from "better-auth/api"
+import { deleteAccountPasswordSchema } from "@gibiverse/shared/validation"
 import { auth as defaultAuth, createAuth } from "./lib/auth.js"
 import { env } from "./lib/env.js"
 import type { Db } from "./lib/result.js"
@@ -9,6 +12,7 @@ import {
   type AuthProvider,
 } from "./middleware/auth.js"
 import defaultDb from "./db/index.js"
+import * as schema from "./db/schema/index.js"
 import {
   defaultEmailProvider,
   isSinkEmailProvider,
@@ -21,6 +25,7 @@ import { createSearch } from "./modules/search/index.js"
 import { createOverview } from "./modules/overview/index.js"
 import { createStorage, type StorageProvider } from "./storage/index.js"
 import { createAcademicRoutes } from "./routes/academic.js"
+import { createAccountRoutes } from "./routes/account.js"
 import { createQuestionRoutes } from "./routes/questions.js"
 import { createCourseMaterialRoutes } from "./routes/course-materials.js"
 import { createFileRoutes } from "./routes/files.js"
@@ -86,6 +91,117 @@ export function createApp(deps: AppDeps = {}) {
     return c.json({ error: "Internal server error" }, 500)
   })
 
+  // Immediate password-verified deletion for credential Users (Better Auth
+  // always sends a verification email when sendDeleteAccountVerification is set,
+  // even when password is provided). Passwordless Google-only Users fall through
+  // to Better Auth's sendDeleteAccountVerification email link flow.
+  app.post("/api/auth/delete-user", async (c) => {
+    const contentType = c.req.header("content-type") ?? ""
+    if (contentType.includes("application/json")) {
+      const rawBody = (await c.req.raw
+        .clone()
+        .json()
+        .catch(() => null)) as Record<string, unknown> | null
+
+      if (
+        rawBody &&
+        "password" in rawBody &&
+        rawBody.password !== undefined &&
+        !("token" in rawBody && rawBody.token)
+      ) {
+        const session = await resolvedAuth.api.getSession({
+          headers: c.req.raw.headers,
+        })
+        if (!session) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const parsed = deleteAccountPasswordSchema.safeParse({
+          password: rawBody.password,
+        })
+        if (!parsed.success) {
+          return c.json(
+            {
+              error:
+                parsed.error.issues[0]?.message ??
+                "Current password is required",
+            },
+            400
+          )
+        }
+
+        if (!resolvedAuth.api.verifyPassword || !resolvedAuth.api.deleteUser) {
+          return c.json({ error: "Account deletion is unavailable" }, 500)
+        }
+
+        try {
+          await resolvedAuth.api.verifyPassword({
+            body: { password: parsed.data.password },
+            headers: c.req.raw.headers,
+          })
+        } catch (error) {
+          if (isAPIError(error)) {
+            const code = error.body?.code ?? "INVALID_PASSWORD"
+            const message =
+              code === "INVALID_PASSWORD"
+                ? "Incorrect password."
+                : code === "CREDENTIAL_ACCOUNT_NOT_FOUND"
+                  ? "No password is set for this account. Confirm deletion via email instead."
+                  : error.message || "Password verification failed."
+            return c.json({ error: message, message, code }, 400)
+          }
+          throw error
+        }
+
+        const token = crypto.randomBytes(16).toString("hex")
+        await resolvedDb.insert(schema.verification).values({
+          id: crypto.randomUUID(),
+          identifier: `delete-account-${token}`,
+          value: session.user.id,
+          expiresAt: new Date(Date.now() + 60_000),
+        })
+
+        try {
+          const result = await resolvedAuth.api.deleteUser({
+            body: { token },
+            headers: c.req.raw.headers,
+            returnHeaders: true,
+          })
+          const headers = new Headers()
+          if (
+            result &&
+            typeof result === "object" &&
+            "headers" in result &&
+            result.headers instanceof Headers
+          ) {
+            result.headers.forEach((value, key) => {
+              headers.append(key, value)
+            })
+          }
+          headers.set("Content-Type", "application/json")
+          headers.set("Cache-Control", "private, no-store")
+          return new Response(
+            JSON.stringify({ success: true, message: "User deleted" }),
+            { status: 200, headers }
+          )
+        } catch (error) {
+          if (isAPIError(error)) {
+            return c.json(
+              {
+                error: error.message || "Could not delete account.",
+                code: error.body?.code,
+              },
+              400
+            )
+          }
+          throw error
+        }
+      }
+    }
+
+    return resolvedAuth.handler(c.req.raw)
+  })
+
   // Mount Better Auth router
   app.on(["POST", "GET"], "/api/auth/*", (c) => {
     return resolvedAuth.handler(c.req.raw)
@@ -94,6 +210,7 @@ export function createApp(deps: AppDeps = {}) {
   // Mount chained API routes for full RPC type inference
   const routes = app
     .route("/api", createAcademicRoutes({ academic }))
+    .route("/api/account", createAccountRoutes())
     .route(
       "/api/course-materials",
       createCourseMaterialRoutes({ courseMaterials })

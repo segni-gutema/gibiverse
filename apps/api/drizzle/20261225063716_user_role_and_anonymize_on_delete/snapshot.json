@@ -1,0 +1,250 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a3aea4f7-09a8-49d2-8d4a-2db585b81b4a",
+  "prevIds": [
+    "32e17b0f-a1b7-462a-b96c-7c9aa7598b11"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "course_material"
+      ],
+      "writes": [
+        "s|fk|public.course_material.resource_user_id_user_id_fkey",
+        "n|fk|public.course_material.resource_user_id_user_id_fkey",
+        "e|fk|public.course_material.resource_user_id_user_id_fkey",
+        "n|con|public.course_material.resource_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.course_material",
+        "n|sch|public",
+        "e|col|public.course_material.user_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "role"
+      ],
+      "writes": [
+        "s|col|public.user.role",
+        "n|col|public.user.role",
+        "e|col|public.user.role"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "course_material",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.course_material.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.course_material",
+        "n|sch|public",
+        "n|col|public.course_material.user_id"
+      ],
+      "sqlHash": "9825af925b6485dc"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "question",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.question.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.question",
+        "n|sch|public",
+        "n|col|public.question.user_id"
+      ],
+      "sqlHash": "164236b6e8f2c247"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "answer",
+        "user_id"
+      ],
+      "writes": [
+        "s|colprop|public.answer.user_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.answer",
+        "n|sch|public",
+        "n|col|public.answer.user_id"
+      ],
+      "sqlHash": "0825f9aadbff43c9"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "course_material"
+      ],
+      "writes": [
+        "s|fk|public.course_material.course_material_user_id_user_id_fkey",
+        "n|fk|public.course_material.course_material_user_id_user_id_fkey",
+        "e|fk|public.course_material.course_material_user_id_user_id_fkey",
+        "n|con|public.course_material.course_material_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.course_material",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.course_material.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "question"
+      ],
+      "writes": [
+        "s|fk|public.question.question_user_id_user_id_fkey",
+        "n|fk|public.question.question_user_id_user_id_fkey",
+        "e|fk|public.question.question_user_id_user_id_fkey",
+        "n|con|public.question.question_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.question",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.question.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "e08f5619afe52698"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "answer"
+      ],
+      "writes": [
+        "s|fk|public.answer.answer_user_id_user_id_fkey",
+        "n|fk|public.answer.answer_user_id_user_id_fkey",
+        "e|fk|public.answer.answer_user_id_user_id_fkey",
+        "n|con|public.answer.answer_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.answer",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.answer.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ],
+      "sqlHash": "0e86d59070870f82"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "role",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'student'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "course_material",
+        "name": "course_material_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"course_material\",\"resource_user_id_user_id_fkey\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"course_material\",\"user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"question\",\"user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"answer\",\"user_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"question\",\"question_user_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"answer\",\"answer_user_id_user_id_fkey\"]",
+      "set": {
+        "onDelete": "SET NULL"
+      }
+    }
+  ]
+}

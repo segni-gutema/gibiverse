@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm"
 import {
   DEFAULT_QUESTIONS_PAGE_SIZE,
+  DELETED_USER_NAME,
   MAX_ATTACHMENTS_PER_TARGET,
   MAX_PAGE_SIZE,
   type AcceptAnswerPayload,
@@ -407,7 +408,7 @@ export function createQa(deps: {
         courseId: string
         courseCode: string
         courseName: string
-        studentId: string
+        studentId: string | null
         studentName: string
         answerCount: number
         attachmentCount: number
@@ -477,13 +478,13 @@ export function createQa(deps: {
         courseCode: course.code,
         courseName: course.name,
         studentId: question.userId,
-        studentName: studentTable.name,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
         answerCount: question.answerCount,
         attachmentCount: questionAttachmentCountSql,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
-      .innerJoin(studentTable, eq(question.userId, studentTable.id))
+      .leftJoin(studentTable, eq(question.userId, studentTable.id))
 
     const filtered =
       filterClauses.length > 0 ? base.where(and(...filterClauses)) : base
@@ -520,13 +521,13 @@ export function createQa(deps: {
         courseCode: course.code,
         courseName: course.name,
         studentId: question.userId,
-        studentName: studentTable.name,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
         answerCount: question.answerCount,
         acceptedAnswerId: question.acceptedAnswerId,
       })
       .from(question)
       .innerJoin(course, eq(question.courseId, course.id))
-      .innerJoin(studentTable, eq(question.userId, studentTable.id))
+      .leftJoin(studentTable, eq(question.userId, studentTable.id))
       .where(eq(question.id, questionId))
       .limit(1)
 
@@ -540,13 +541,13 @@ export function createQa(deps: {
         body: answer.body,
         questionId: answer.questionId,
         studentId: answer.userId,
-        studentName: studentTable.name,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
         createdAt: answer.createdAt,
         updatedAt: answer.updatedAt,
         editedAt: answer.editedAt,
       })
       .from(answer)
-      .innerJoin(studentTable, eq(answer.userId, studentTable.id))
+      .leftJoin(studentTable, eq(answer.userId, studentTable.id))
       .where(eq(answer.questionId, questionId))
       .orderBy(asc(answer.createdAt))
 
@@ -1063,13 +1064,13 @@ export function createQa(deps: {
         body: answer.body,
         questionId: answer.questionId,
         studentId: answer.userId,
-        studentName: studentTable.name,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
         createdAt: answer.createdAt,
         updatedAt: answer.updatedAt,
         editedAt: answer.editedAt,
       })
       .from(answer)
-      .innerJoin(studentTable, eq(answer.userId, studentTable.id))
+      .leftJoin(studentTable, eq(answer.userId, studentTable.id))
       .where(
         and(
           eq(answer.id, params.answerId),

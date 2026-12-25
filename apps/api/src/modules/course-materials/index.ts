@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, desc, eq, gt, lt, or, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gt, lt, or, sql, type SQL } from "drizzle-orm"
 import {
   DEFAULT_COURSE_MATERIALS_PAGE_SIZE,
+  DELETED_USER_NAME,
   MAX_PAGE_SIZE,
   type CourseMaterialSort,
   type CourseMaterialSummary,
@@ -83,7 +84,7 @@ export type CourseMaterialDetail = {
   universityId: string
   universityName: string
   departmentName: string
-  studentId: string
+  studentId: string | null
   studentName: string
 }
 
@@ -441,13 +442,13 @@ export function createCourseMaterials(deps: {
         universityName: university.name,
         departmentName: department.name,
         studentId: courseMaterial.userId,
-        studentName: studentTable.name,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
       })
       .from(courseMaterial)
       .innerJoin(course, eq(courseMaterial.courseId, course.id))
       .innerJoin(university, eq(course.universityId, university.id))
       .innerJoin(department, eq(course.departmentId, department.id))
-      .innerJoin(studentTable, eq(courseMaterial.userId, studentTable.id))
+      .leftJoin(studentTable, eq(courseMaterial.userId, studentTable.id))
       .where(eq(courseMaterial.id, courseMaterialId))
       .limit(1)
 

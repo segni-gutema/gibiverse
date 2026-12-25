@@ -15,7 +15,7 @@ export type QuestionSummary = {
   courseId: string
   courseCode: string
   courseName: string
-  studentId: string
+  studentId: string | null
   studentName: string
   answerCount: number
   attachmentCount: number

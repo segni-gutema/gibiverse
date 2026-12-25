@@ -10,6 +10,19 @@ export type AuthProvider = {
     getSession: (input: {
       headers: Headers
     }) => Promise<{ user: AuthUser; session: AuthSession } | null>
+    setPassword?: (input: {
+      body: { newPassword: string }
+      headers: Headers
+    }) => Promise<{ status: boolean }>
+    verifyPassword?: (input: {
+      body: { password: string }
+      headers: Headers
+    }) => Promise<{ status: boolean }>
+    deleteUser?: (input: {
+      body: { token?: string; password?: string; callbackURL?: string }
+      headers: Headers
+      returnHeaders?: true
+    }) => Promise<unknown>
   }
 }
 

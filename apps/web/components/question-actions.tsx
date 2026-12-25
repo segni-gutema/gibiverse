@@ -11,7 +11,7 @@ import {
 } from "@/components/question-edit-dialog"
 
 export type QuestionActionsProps = {
-  question: EditableQuestion & { studentId: string; answerCount: number }
+  question: EditableQuestion & { studentId: string | null; answerCount: number }
 }
 
 export function QuestionActions({ question }: QuestionActionsProps) {

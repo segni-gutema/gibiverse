@@ -1,3 +1,4 @@
+import { DELETED_USER_NAME } from "@gibiverse/shared/types"
 import { count, desc, eq, sql } from "drizzle-orm"
 import { course, university } from "../../db/schema/academic.js"
 import { user as student } from "../../db/schema/auth.js"
@@ -75,13 +76,13 @@ export function createOverview(deps: { db: Db }) {
           courseCode: course.code,
           courseName: course.name,
           studentId: question.userId,
-          studentName: student.name,
+          studentName: sql<string>`COALESCE(${student.name}, ${DELETED_USER_NAME})`,
           answerCount: question.answerCount,
           attachmentCount: questionAttachmentCountSql,
         })
         .from(question)
         .innerJoin(course, eq(question.courseId, course.id))
-        .innerJoin(student, eq(question.userId, student.id))
+        .leftJoin(student, eq(question.userId, student.id))
         .orderBy(desc(question.createdAt), desc(question.id))
         .limit(6),
     ])

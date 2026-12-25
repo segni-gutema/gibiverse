@@ -13,6 +13,7 @@ import {
   DEFAULT_SEARCH_COURSES_PAGE_SIZE,
   DEFAULT_SEARCH_MATERIALS_PAGE_SIZE,
   DEFAULT_SEARCH_QUESTIONS_PAGE_SIZE,
+  DELETED_USER_NAME,
   MAX_PAGE_SIZE,
   OFFSET_MAX_PAGE,
   SEARCH_ALL_PREVIEW_LIMIT,
@@ -469,7 +470,7 @@ export function createSearch(deps: { db: Db }) {
         universityId: course.universityId,
         universityName: university.name,
         studentId: question.userId,
-        studentName: sql<string>`COALESCE(${studentTable.name}, 'Deleted User')`,
+        studentName: sql<string>`COALESCE(${studentTable.name}, ${DELETED_USER_NAME})`,
         answerCount: question.answerCount,
         attachmentCount: questionAttachmentCountSql,
       })

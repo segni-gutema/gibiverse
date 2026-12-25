@@ -11,7 +11,7 @@ import {
 } from "@/components/course-material-edit-dialog"
 
 export type CourseMaterialActionsProps = {
-  courseMaterial: EditableCourseMaterial & { studentId: string }
+  courseMaterial: EditableCourseMaterial & { studentId: string | null }
 }
 
 export function CourseMaterialActions({
