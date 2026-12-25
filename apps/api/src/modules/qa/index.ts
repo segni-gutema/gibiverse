@@ -18,9 +18,12 @@ import {
   type AcceptAnswerPayload,
   type AskQuestionPayload,
   type AttachmentSummary,
+  type AttachmentUpdate,
   type KeysetPage,
   type PostAnswerPayload,
   type QuestionSort,
+  type UpdateAnswerPayload,
+  type UpdateQuestionPayload,
 } from "@gibiverse/shared/types"
 import { validateAttachmentFile } from "@gibiverse/shared/validation"
 import { decodeKeysetCursor, encodeKeysetCursor } from "@gibiverse/shared/utils"
@@ -45,6 +48,8 @@ import { signUploadToken } from "../course-materials/upload-token.js"
 import {
   deletePendingKeysBestEffort,
   deletePromotedKeysBestEffort,
+  deleteRemovedAttachmentKeysBestEffort,
+  normalizeAttachmentAltText,
   prepareAttachments,
   questionAttachmentCountSql,
   READ_URL_TTL_SECONDS,
@@ -76,6 +81,28 @@ export type AcceptAnswerInput = {
   questionId: string
 } & AcceptAnswerPayload
 
+export type UpdateQuestionInput = {
+  student: StudentIdentity
+  questionId: string
+} & UpdateQuestionPayload
+
+export type UpdateAnswerInput = {
+  student: StudentIdentity
+  questionId: string
+  answerId: string
+} & UpdateAnswerPayload
+
+export type DeleteQuestionInput = {
+  student: StudentIdentity
+  questionId: string
+}
+
+export type DeleteAnswerInput = {
+  student: StudentIdentity
+  questionId: string
+  answerId: string
+}
+
 export type ListFilters = {
   universityId?: string
   departmentId?: string
@@ -99,8 +126,16 @@ export function createQa(deps: {
     targetId: string
     attachments: PreparedAttachment[]
     promotedKeys: string[]
+    sortOrderOffset?: number
   }): Promise<void> {
-    const { tx, target, targetId, attachments, promotedKeys } = params
+    const {
+      tx,
+      target,
+      targetId,
+      attachments,
+      promotedKeys,
+      sortOrderOffset = 0,
+    } = params
 
     for (let index = 0; index < attachments.length; index += 1) {
       const attachment = attachments[index]
@@ -126,9 +161,99 @@ export function createQa(deps: {
         mimeType: attachment.mimeType,
         fileSize: attachment.fileSize,
         altText: attachment.altText,
-        sortOrder: index,
+        sortOrder: sortOrderOffset + index,
       })
     }
+  }
+
+  type ExistingAttachmentRow = {
+    id: string
+    filePath: string
+    altText: string | null
+    sortOrder: number
+  }
+
+  type AttachmentEditPlan = {
+    removeIds: string[]
+    removedKeys: string[]
+    altTextUpdates: { id: string; altText: string | null }[]
+    hasChanges: boolean
+    sortOrderOffset: number
+  }
+
+  function planAttachmentEdits(params: {
+    existing: ExistingAttachmentRow[]
+    removeIds: string[] | undefined
+    updates: AttachmentUpdate[] | undefined
+    newAttachmentsCount: number
+    notFoundMessage: string
+  }): Result<AttachmentEditPlan> {
+    const existingById = new Map(
+      params.existing.map((row) => [row.id, row] as const)
+    )
+    const removeIds = params.removeIds ?? []
+    const removeIdSet = new Set(removeIds)
+
+    for (const id of removeIdSet) {
+      if (!existingById.has(id)) {
+        return err("validation", params.notFoundMessage)
+      }
+    }
+
+    const altTextUpdates: { id: string; altText: string | null }[] = []
+    for (const update of params.updates ?? []) {
+      const existingRow = existingById.get(update.id)
+      if (!existingRow) {
+        return err("validation", params.notFoundMessage)
+      }
+      if (removeIdSet.has(update.id)) {
+        return err(
+          "validation",
+          "An Attachment cannot be both removed and updated"
+        )
+      }
+      const normalizedAltText = normalizeAttachmentAltText(update.altText)
+      if (!normalizedAltText.ok) {
+        return err(
+          normalizedAltText.error.code,
+          normalizedAltText.error.message
+        )
+      }
+      if (existingRow.altText !== normalizedAltText.data) {
+        altTextUpdates.push({
+          id: update.id,
+          altText: normalizedAltText.data,
+        })
+      }
+    }
+
+    const nextCount =
+      params.existing.length - removeIdSet.size + params.newAttachmentsCount
+    if (nextCount > MAX_ATTACHMENTS_PER_TARGET) {
+      return err(
+        "validation",
+        `At most ${MAX_ATTACHMENTS_PER_TARGET} Attachments are allowed`
+      )
+    }
+
+    const removedKeys = params.existing
+      .filter((row) => removeIdSet.has(row.id))
+      .map((row) => row.filePath)
+    const maxSortOrder = params.existing.reduce(
+      (max, row) => Math.max(max, row.sortOrder),
+      -1
+    )
+
+    return ok({
+      removeIds: [...removeIdSet],
+      removedKeys,
+      altTextUpdates,
+      hasChanges:
+        removeIdSet.size > 0 ||
+        altTextUpdates.length > 0 ||
+        params.newAttachmentsCount > 0,
+      sortOrderOffset: maxSortOrder + 1,
+    })
   }
 
   async function createAttachmentUploadIntent(input: {
@@ -389,7 +514,9 @@ export function createQa(deps: {
         body: question.body,
         createdAt: question.createdAt,
         updatedAt: question.updatedAt,
+        editedAt: question.editedAt,
         courseId: question.courseId,
+        universityId: course.universityId,
         courseCode: course.code,
         courseName: course.name,
         studentId: question.userId,
@@ -416,6 +543,7 @@ export function createQa(deps: {
         studentName: studentTable.name,
         createdAt: answer.createdAt,
         updatedAt: answer.updatedAt,
+        editedAt: answer.editedAt,
       })
       .from(answer)
       .innerJoin(studentTable, eq(answer.userId, studentTable.id))
@@ -672,12 +800,564 @@ export function createQa(deps: {
     return ok(updated)
   }
 
+  async function updateQuestion(input: UpdateQuestionInput) {
+    const prepared = await prepareAttachments({
+      storage,
+      signingSecret,
+      student: input.student,
+      attachments: input.newAttachments,
+    })
+    if (!prepared.ok) {
+      return err(prepared.error.code, prepared.error.message)
+    }
+
+    const newAttachments = prepared.data
+    const promotedKeys: string[] = []
+    const questionId = input.questionId
+
+    try {
+      const outcome = await db.transaction(
+        async (tx): Promise<Result<{ removedKeys: string[] }>> => {
+          const [existing] = await tx
+            .select({
+              id: question.id,
+              title: question.title,
+              body: question.body,
+              courseId: question.courseId,
+              userId: question.userId,
+            })
+            .from(question)
+            .where(eq(question.id, questionId))
+            .for("update")
+
+          if (!existing) {
+            return err("not_found", "Question not found")
+          }
+          if (existing.userId !== input.student.id) {
+            return err(
+              "forbidden",
+              "Only the question author can edit this question"
+            )
+          }
+
+          const existingAttachments = await tx
+            .select({
+              id: qaAttachment.id,
+              filePath: qaAttachment.filePath,
+              altText: qaAttachment.altText,
+              sortOrder: qaAttachment.sortOrder,
+            })
+            .from(qaAttachment)
+            .where(eq(qaAttachment.questionId, questionId))
+
+          const attachmentPlan = planAttachmentEdits({
+            existing: existingAttachments,
+            removeIds: input.removeAttachmentIds,
+            updates: input.updatedAttachments,
+            newAttachmentsCount: newAttachments.length,
+            notFoundMessage: "Attachment not found on this question",
+          })
+          if (!attachmentPlan.ok) {
+            return err(attachmentPlan.error.code, attachmentPlan.error.message)
+          }
+
+          const nextTitle =
+            input.title !== undefined ? input.title.trim() : existing.title
+          const nextBody =
+            input.body !== undefined ? input.body.trim() : existing.body
+          const nextCourseId =
+            input.courseId !== undefined
+              ? input.courseId.trim()
+              : existing.courseId
+
+          if (!nextTitle) {
+            return err("validation", "Title is required")
+          }
+          if (!nextBody) {
+            return err("validation", "Question body is required")
+          }
+          if (!nextCourseId) {
+            return err("validation", "Course is required")
+          }
+
+          const contentChanged =
+            nextTitle !== existing.title ||
+            nextBody !== existing.body ||
+            nextCourseId !== existing.courseId
+          const attachmentChanged = attachmentPlan.data.hasChanges
+
+          if (!contentChanged && !attachmentChanged) {
+            return ok({ removedKeys: [] })
+          }
+
+          if (nextCourseId !== existing.courseId) {
+            const [existingCourse] = await tx
+              .select({ id: course.id })
+              .from(course)
+              .where(eq(course.id, nextCourseId))
+              .limit(1)
+            if (!existingCourse) {
+              return err("validation", "Course not found")
+            }
+          }
+
+          await tx
+            .update(question)
+            .set({
+              title: nextTitle,
+              body: nextBody,
+              courseId: nextCourseId,
+              editedAt: new Date(),
+            })
+            .where(eq(question.id, questionId))
+
+          if (attachmentPlan.data.removeIds.length > 0) {
+            await tx
+              .delete(qaAttachment)
+              .where(
+                and(
+                  eq(qaAttachment.questionId, questionId),
+                  inArray(qaAttachment.id, attachmentPlan.data.removeIds)
+                )
+              )
+          }
+
+          for (const update of attachmentPlan.data.altTextUpdates) {
+            await tx
+              .update(qaAttachment)
+              .set({ altText: update.altText })
+              .where(
+                and(
+                  eq(qaAttachment.id, update.id),
+                  eq(qaAttachment.questionId, questionId)
+                )
+              )
+          }
+
+          await promoteAttachments({
+            tx,
+            target: "question",
+            targetId: questionId,
+            attachments: newAttachments,
+            promotedKeys,
+            sortOrderOffset: attachmentPlan.data.sortOrderOffset,
+          })
+
+          return ok({ removedKeys: attachmentPlan.data.removedKeys })
+        }
+      )
+
+      if (!outcome.ok) {
+        await deletePromotedKeysBestEffort(storage, promotedKeys)
+        return err(outcome.error.code, outcome.error.message)
+      }
+
+      await deletePendingKeysBestEffort(
+        storage,
+        newAttachments.map((attachment) => attachment.pendingKey)
+      )
+      await deleteRemovedAttachmentKeysBestEffort(storage, {
+        keys: outcome.data.removedKeys,
+        entityType: "question",
+        entityId: questionId,
+      })
+
+      return get({ questionId })
+    } catch (error) {
+      await deletePromotedKeysBestEffort(storage, promotedKeys)
+      throw error
+    }
+  }
+
+  async function deleteQuestion(input: DeleteQuestionInput) {
+    const questionId = input.questionId
+
+    const outcome = await db.transaction(
+      async (tx): Promise<Result<string[]>> => {
+        const [existing] = await tx
+          .select({
+            id: question.id,
+            userId: question.userId,
+            answerCount: question.answerCount,
+          })
+          .from(question)
+          .where(eq(question.id, questionId))
+          .for("update")
+
+        if (!existing) {
+          return err("not_found", "Question not found")
+        }
+        if (existing.userId !== input.student.id) {
+          return err(
+            "forbidden",
+            "Only the question author can delete this question"
+          )
+        }
+        if (existing.answerCount > 0) {
+          return err("conflict", "Cannot delete a question that has answers")
+        }
+
+        const questionAttachments = await tx
+          .select({ filePath: qaAttachment.filePath })
+          .from(qaAttachment)
+          .where(eq(qaAttachment.questionId, questionId))
+
+        const answerRows = await tx
+          .select({ id: answer.id })
+          .from(answer)
+          .where(eq(answer.questionId, questionId))
+
+        const answerAttachments =
+          answerRows.length > 0
+            ? await tx
+                .select({ filePath: qaAttachment.filePath })
+                .from(qaAttachment)
+                .where(
+                  inArray(
+                    qaAttachment.answerId,
+                    answerRows.map((row) => row.id)
+                  )
+                )
+            : []
+
+        await tx.delete(question).where(eq(question.id, questionId))
+
+        return ok(
+          [...questionAttachments, ...answerAttachments].map(
+            (row) => row.filePath
+          )
+        )
+      }
+    )
+
+    if (!outcome.ok) {
+      return err(outcome.error.code, outcome.error.message)
+    }
+
+    await deleteRemovedAttachmentKeysBestEffort(storage, {
+      keys: outcome.data,
+      entityType: "question",
+      entityId: questionId,
+    })
+
+    return ok(undefined)
+  }
+
+  async function loadAnswerDetail(params: {
+    questionId: string
+    answerId: string
+  }) {
+    const [qRow] = await db
+      .select({ acceptedAnswerId: question.acceptedAnswerId })
+      .from(question)
+      .where(eq(question.id, params.questionId))
+      .limit(1)
+
+    if (!qRow) {
+      return err("not_found", "Question not found")
+    }
+
+    const [row] = await db
+      .select({
+        id: answer.id,
+        body: answer.body,
+        questionId: answer.questionId,
+        studentId: answer.userId,
+        studentName: studentTable.name,
+        createdAt: answer.createdAt,
+        updatedAt: answer.updatedAt,
+        editedAt: answer.editedAt,
+      })
+      .from(answer)
+      .innerJoin(studentTable, eq(answer.userId, studentTable.id))
+      .where(
+        and(
+          eq(answer.id, params.answerId),
+          eq(answer.questionId, params.questionId)
+        )
+      )
+      .limit(1)
+
+    if (!row) {
+      return err("not_found", "Answer not found")
+    }
+
+    const attachmentRows = await db
+      .select({
+        id: qaAttachment.id,
+        filePath: qaAttachment.filePath,
+        fileName: qaAttachment.fileName,
+        mimeType: qaAttachment.mimeType,
+        fileSize: qaAttachment.fileSize,
+        altText: qaAttachment.altText,
+        sortOrder: qaAttachment.sortOrder,
+      })
+      .from(qaAttachment)
+      .where(eq(qaAttachment.answerId, params.answerId))
+      .orderBy(
+        asc(qaAttachment.sortOrder),
+        asc(qaAttachment.createdAt),
+        asc(qaAttachment.id)
+      )
+
+    const expiresAt = new Date(
+      Date.now() + READ_URL_TTL_SECONDS * 1000
+    ).toISOString()
+    const attachments = await Promise.all(
+      attachmentRows.map(async (attachmentRow) => {
+        const url = await storage.getDownloadUrl(attachmentRow.filePath, {
+          expiresIn: READ_URL_TTL_SECONDS,
+          disposition: "inline",
+          fileName: attachmentRow.fileName,
+        })
+        return {
+          id: attachmentRow.id,
+          url,
+          expiresAt,
+          mimeType: attachmentRow.mimeType,
+          fileSize: attachmentRow.fileSize,
+          altText: attachmentRow.altText,
+          sortOrder: attachmentRow.sortOrder,
+        } satisfies AttachmentSummary
+      })
+    )
+
+    return ok({
+      ...row,
+      isAccepted: qRow.acceptedAnswerId === row.id,
+      attachments,
+    })
+  }
+
+  async function updateAnswer(input: UpdateAnswerInput) {
+    const prepared = await prepareAttachments({
+      storage,
+      signingSecret,
+      student: input.student,
+      attachments: input.newAttachments,
+    })
+    if (!prepared.ok) {
+      return err(prepared.error.code, prepared.error.message)
+    }
+
+    const newAttachments = prepared.data
+    const promotedKeys: string[] = []
+    const { questionId, answerId } = input
+
+    try {
+      const outcome = await db.transaction(
+        async (tx): Promise<Result<{ removedKeys: string[] }>> => {
+          const [lockedQuestion] = await tx
+            .select({ id: question.id })
+            .from(question)
+            .where(eq(question.id, questionId))
+            .for("update")
+
+          if (!lockedQuestion) {
+            return err("not_found", "Question not found")
+          }
+
+          const [existingAnswer] = await tx
+            .select({
+              id: answer.id,
+              body: answer.body,
+              questionId: answer.questionId,
+              userId: answer.userId,
+            })
+            .from(answer)
+            .where(eq(answer.id, answerId))
+            .for("update")
+
+          if (!existingAnswer || existingAnswer.questionId !== questionId) {
+            return err("not_found", "Answer not found")
+          }
+          if (existingAnswer.userId !== input.student.id) {
+            return err(
+              "forbidden",
+              "Only the answer author can edit this answer"
+            )
+          }
+
+          const existingAttachments = await tx
+            .select({
+              id: qaAttachment.id,
+              filePath: qaAttachment.filePath,
+              altText: qaAttachment.altText,
+              sortOrder: qaAttachment.sortOrder,
+            })
+            .from(qaAttachment)
+            .where(eq(qaAttachment.answerId, answerId))
+
+          const attachmentPlan = planAttachmentEdits({
+            existing: existingAttachments,
+            removeIds: input.removeAttachmentIds,
+            updates: input.updatedAttachments,
+            newAttachmentsCount: newAttachments.length,
+            notFoundMessage: "Attachment not found on this answer",
+          })
+          if (!attachmentPlan.ok) {
+            return err(attachmentPlan.error.code, attachmentPlan.error.message)
+          }
+
+          const nextBody =
+            input.body !== undefined ? input.body.trim() : existingAnswer.body
+
+          if (!nextBody) {
+            return err("validation", "Answer body cannot be empty")
+          }
+
+          const contentChanged = nextBody !== existingAnswer.body
+          const attachmentChanged = attachmentPlan.data.hasChanges
+
+          if (!contentChanged && !attachmentChanged) {
+            return ok({ removedKeys: [] })
+          }
+
+          await tx
+            .update(answer)
+            .set({ body: nextBody, editedAt: new Date() })
+            .where(eq(answer.id, answerId))
+
+          if (attachmentPlan.data.removeIds.length > 0) {
+            await tx
+              .delete(qaAttachment)
+              .where(
+                and(
+                  eq(qaAttachment.answerId, answerId),
+                  inArray(qaAttachment.id, attachmentPlan.data.removeIds)
+                )
+              )
+          }
+
+          for (const update of attachmentPlan.data.altTextUpdates) {
+            await tx
+              .update(qaAttachment)
+              .set({ altText: update.altText })
+              .where(
+                and(
+                  eq(qaAttachment.id, update.id),
+                  eq(qaAttachment.answerId, answerId)
+                )
+              )
+          }
+
+          await promoteAttachments({
+            tx,
+            target: "answer",
+            targetId: answerId,
+            attachments: newAttachments,
+            promotedKeys,
+            sortOrderOffset: attachmentPlan.data.sortOrderOffset,
+          })
+
+          return ok({ removedKeys: attachmentPlan.data.removedKeys })
+        }
+      )
+
+      if (!outcome.ok) {
+        await deletePromotedKeysBestEffort(storage, promotedKeys)
+        return err(outcome.error.code, outcome.error.message)
+      }
+
+      await deletePendingKeysBestEffort(
+        storage,
+        newAttachments.map((attachment) => attachment.pendingKey)
+      )
+      await deleteRemovedAttachmentKeysBestEffort(storage, {
+        keys: outcome.data.removedKeys,
+        entityType: "answer",
+        entityId: answerId,
+        questionId,
+      })
+
+      return loadAnswerDetail({ questionId, answerId })
+    } catch (error) {
+      await deletePromotedKeysBestEffort(storage, promotedKeys)
+      throw error
+    }
+  }
+
+  async function deleteAnswer(input: DeleteAnswerInput) {
+    const { questionId, answerId } = input
+
+    const outcome = await db.transaction(
+      async (tx): Promise<Result<string[]>> => {
+        const [lockedQuestion] = await tx
+          .select({ id: question.id })
+          .from(question)
+          .where(eq(question.id, questionId))
+          .for("update")
+
+        if (!lockedQuestion) {
+          return err("not_found", "Question not found")
+        }
+
+        const [existingAnswer] = await tx
+          .select({
+            id: answer.id,
+            questionId: answer.questionId,
+            userId: answer.userId,
+          })
+          .from(answer)
+          .where(eq(answer.id, answerId))
+          .for("update")
+
+        if (!existingAnswer || existingAnswer.questionId !== questionId) {
+          return err("not_found", "Answer not found")
+        }
+        if (existingAnswer.userId !== input.student.id) {
+          return err(
+            "forbidden",
+            "Only the answer author can delete this answer"
+          )
+        }
+
+        const attachmentRows = await tx
+          .select({ filePath: qaAttachment.filePath })
+          .from(qaAttachment)
+          .where(eq(qaAttachment.answerId, answerId))
+
+        await tx
+          .delete(answer)
+          .where(
+            and(eq(answer.id, answerId), eq(answer.questionId, questionId))
+          )
+
+        await tx
+          .update(question)
+          .set({
+            answerCount: sql<number>`GREATEST(${question.answerCount} - 1, 0)`,
+          })
+          .where(eq(question.id, questionId))
+
+        return ok(attachmentRows.map((row) => row.filePath))
+      }
+    )
+
+    if (!outcome.ok) {
+      return err(outcome.error.code, outcome.error.message)
+    }
+
+    await deleteRemovedAttachmentKeysBestEffort(storage, {
+      keys: outcome.data,
+      entityType: "answer",
+      entityId: answerId,
+      questionId,
+    })
+
+    return ok(undefined)
+  }
+
   return {
     list,
     get,
     ask,
     answer: postAnswer,
     accept,
+    updateQuestion,
+    deleteQuestion,
+    updateAnswer,
+    deleteAnswer,
     createAttachmentUploadIntent,
   }
 }

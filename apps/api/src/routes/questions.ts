@@ -5,6 +5,8 @@ import {
   askQuestionSchema,
   postAnswerSchema,
   acceptAnswerSchema,
+  updateQuestionSchema,
+  updateAnswerSchema,
   attachmentUploadIntentSchema,
 } from "@gibiverse/shared/validation"
 import { statusFor } from "../lib/result.js"
@@ -177,4 +179,107 @@ export function createQuestionRoutes({ qa }: QaDeps) {
         return c.json(result.data, 200)
       }
     )
+    .patch(
+      "/:id",
+      requireAuth,
+      zValidator(
+        "json",
+        updateQuestionSchema,
+        validationErrorHandler("Invalid question update")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        if (!user) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const questionId = c.req.param("id")
+        const payload = c.req.valid("json")
+
+        const result = await qa.updateQuestion({
+          student: { id: user.id, name: user.name },
+          questionId,
+          ...payload,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data, 200)
+      }
+    )
+    .delete("/:id", requireAuth, async (c) => {
+      const user = c.get("user")
+      if (!user) {
+        return c.json({ error: "Unauthorized" }, 401)
+      }
+
+      const result = await qa.deleteQuestion({
+        student: { id: user.id, name: user.name },
+        questionId: c.req.param("id"),
+      })
+
+      if (!result.ok) {
+        return c.json({ error: result.error.message }, statusFor(result.error))
+      }
+
+      return c.body(null, 204)
+    })
+    .patch(
+      "/:id/answers/:answerId",
+      requireAuth,
+      zValidator(
+        "json",
+        updateAnswerSchema,
+        validationErrorHandler("Invalid answer update")
+      ),
+      async (c) => {
+        const user = c.get("user")
+        if (!user) {
+          return c.json({ error: "Unauthorized" }, 401)
+        }
+
+        const questionId = c.req.param("id")
+        const answerId = c.req.param("answerId")
+        const payload = c.req.valid("json")
+
+        const result = await qa.updateAnswer({
+          student: { id: user.id, name: user.name },
+          questionId,
+          answerId,
+          ...payload,
+        })
+
+        if (!result.ok) {
+          return c.json(
+            { error: result.error.message },
+            statusFor(result.error)
+          )
+        }
+
+        return c.json(result.data, 200)
+      }
+    )
+    .delete("/:id/answers/:answerId", requireAuth, async (c) => {
+      const user = c.get("user")
+      if (!user) {
+        return c.json({ error: "Unauthorized" }, 401)
+      }
+
+      const result = await qa.deleteAnswer({
+        student: { id: user.id, name: user.name },
+        questionId: c.req.param("id"),
+        answerId: c.req.param("answerId"),
+      })
+
+      if (!result.ok) {
+        return c.json({ error: result.error.message }, statusFor(result.error))
+      }
+
+      return c.body(null, 204)
+    })
 }

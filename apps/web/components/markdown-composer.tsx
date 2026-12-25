@@ -26,9 +26,11 @@ import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENT_ALT_TEXT_LENGTH,
   MAX_ATTACHMENTS_PER_TARGET,
+  type AttachmentSummary,
 } from "@gibiverse/shared/types"
 import {
   validateAttachmentFile,
+  type AttachmentUpdate,
   type AttachmentUploadInput,
 } from "@gibiverse/shared/validation"
 import { uploadAttachment } from "@/lib/upload-attachment"
@@ -47,7 +49,7 @@ export type ComposerAttachmentStatus = "uploading" | "ready" | "error"
 
 export type ComposerAttachment = {
   id: string
-  file: File
+  file?: File | null
   previewUrl: string | null
   fileName: string
   mimeType: string
@@ -56,6 +58,14 @@ export type ComposerAttachment = {
   status: ComposerAttachmentStatus
   error?: string
   altText: string
+  existingAttachmentId?: string | null
+  originalAltText?: string | null
+}
+
+export type ComposerAttachmentEditPayload = {
+  newAttachments: AttachmentUploadInput[]
+  removeAttachmentIds: string[]
+  updatedAttachments: AttachmentUpdate[]
 }
 
 export function composerAttachmentToUploadInput(
@@ -66,6 +76,71 @@ export function composerAttachmentToUploadInput(
   return {
     uploadToken: attachment.uploadToken,
     ...(altText ? { altText } : {}),
+  }
+}
+
+export function attachmentSummaryToComposerAttachment(
+  attachment: Pick<
+    AttachmentSummary,
+    "id" | "url" | "mimeType" | "fileSize" | "altText" | "sortOrder"
+  >,
+  index = 0
+): ComposerAttachment {
+  const altText = attachment.altText ?? ""
+  return {
+    id: attachment.id,
+    file: null,
+    previewUrl: attachment.url,
+    fileName: altText.trim() || `Attachment ${index + 1}`,
+    mimeType: attachment.mimeType,
+    fileSize: attachment.fileSize,
+    uploadToken: null,
+    status: "ready",
+    altText,
+    existingAttachmentId: attachment.id,
+    originalAltText: altText,
+  }
+}
+
+export function composerAttachmentsToEditPayload(params: {
+  initialAttachments: ComposerAttachment[]
+  attachments: ComposerAttachment[]
+}): ComposerAttachmentEditPayload {
+  const currentExistingIds = new Set(
+    params.attachments
+      .map((attachment) => attachment.existingAttachmentId)
+      .filter((id): id is string => typeof id === "string")
+  )
+
+  const removeAttachmentIds = params.initialAttachments
+    .map((attachment) => attachment.existingAttachmentId)
+    .filter(
+      (id): id is string =>
+        typeof id === "string" && !currentExistingIds.has(id)
+    )
+
+  const updatedAttachments: AttachmentUpdate[] = []
+  for (const attachment of params.attachments) {
+    if (!attachment.existingAttachmentId) continue
+    const normalizedAltText = attachment.altText.trim()
+    const originalAltText = (attachment.originalAltText ?? "").trim()
+    if (normalizedAltText === originalAltText) continue
+    updatedAttachments.push({
+      id: attachment.existingAttachmentId,
+      altText: normalizedAltText.length > 0 ? normalizedAltText : null,
+    })
+  }
+
+  const newAttachments = params.attachments
+    .map(composerAttachmentToUploadInput)
+    .filter(
+      (attachment): attachment is AttachmentUploadInput => attachment !== null
+    )
+
+  return {
+    newAttachments,
+    removeAttachmentIds,
+    updatedAttachments,
   }
 }
 
@@ -164,6 +239,7 @@ export function MarkdownComposer({
     return () => {
       for (const attachment of attachmentsRef.current) {
         if (
+          attachment.file &&
           attachment.previewUrl &&
           typeof URL.revokeObjectURL === "function"
         ) {
@@ -309,6 +385,8 @@ export function MarkdownComposer({
         uploadToken: null,
         status: "uploading",
         altText: "",
+        existingAttachmentId: null,
+        originalAltText: null,
       })
     })
 
@@ -318,7 +396,9 @@ export function MarkdownComposer({
     updateAttachments((previous) => [...previous, ...newAttachments])
 
     for (const attachment of newAttachments) {
-      void uploadAttachment(attachment.file)
+      const file = attachment.file
+      if (!file) continue
+      void uploadAttachment(file)
         .then((uploaded) => {
           updateAttachments((previous) =>
             previous.map((item) =>
@@ -354,7 +434,11 @@ export function MarkdownComposer({
     const target = attachmentsRef.current.find(
       (item) => item.id === attachmentId
     )
-    if (target?.previewUrl && typeof URL.revokeObjectURL === "function") {
+    if (
+      target?.file &&
+      target.previewUrl &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
       URL.revokeObjectURL(target.previewUrl)
     }
     updateAttachments((previous) =>

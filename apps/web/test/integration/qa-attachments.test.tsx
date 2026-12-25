@@ -417,6 +417,7 @@ describe("QuestionDiscussion Attachment galleries", () => {
       courseId: "course_cs101",
       courseCode: "CS101",
       courseName: "Introduction to Computer Science",
+      universityId: "uni_aau",
       studentId: "student-author-1",
       studentName: "Abebe Bikila",
       title: "How does this circuit work?",
@@ -425,6 +426,7 @@ describe("QuestionDiscussion Attachment galleries", () => {
       acceptedAnswerId: null,
       createdAt: "2026-12-01T10:00:00.000Z",
       updatedAt: "2026-12-01T10:00:00.000Z",
+      editedAt: null,
       attachments: [
         {
           id: "q-att-1",
@@ -446,6 +448,7 @@ describe("QuestionDiscussion Attachment galleries", () => {
           isAccepted: false,
           createdAt: "2026-12-01T11:00:00.000Z",
           updatedAt: "2026-12-01T11:00:00.000Z",
+          editedAt: null,
           attachments: [
             {
               id: "ans-att-1",

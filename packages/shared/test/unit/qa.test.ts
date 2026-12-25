@@ -5,6 +5,8 @@ import {
   askQuestionSchema,
   postAnswerSchema,
   acceptAnswerSchema,
+  updateQuestionSchema,
+  updateAnswerSchema,
 } from "../../src/validation/qa.js"
 
 describe("questionSortSchema", () => {
@@ -193,6 +195,167 @@ describe("acceptAnswerSchema", () => {
     expect(acceptAnswerSchema.safeParse({ answerId: "" }).success).toBe(false)
     expect(acceptAnswerSchema.safeParse({ answerId: "  " }).success).toBe(false)
     expect(acceptAnswerSchema.safeParse({ answerId: 123 }).success).toBe(false)
+  })
+})
+
+describe("updateQuestionSchema", () => {
+  it("requires at least one editable field or non-empty Attachment edit", () => {
+    expect(updateQuestionSchema.safeParse({}).success).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({
+        newAttachments: [],
+        removeAttachmentIds: [],
+        updatedAttachments: [],
+      }).success
+    ).toBe(false)
+  })
+
+  it("accepts partial Question text fields and trims them", () => {
+    const result = updateQuestionSchema.safeParse({
+      title: "  Updated Title  ",
+      body: "  Updated body  ",
+      courseId: "  course-2  ",
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data).toEqual({
+        title: "Updated Title",
+        body: "Updated body",
+        courseId: "course-2",
+      })
+    }
+
+    expect(updateQuestionSchema.safeParse({ title: "   " }).success).toBe(false)
+    expect(updateQuestionSchema.safeParse({ body: "   " }).success).toBe(false)
+    expect(updateQuestionSchema.safeParse({ courseId: "   " }).success).toBe(
+      false
+    )
+    expect(
+      updateQuestionSchema.safeParse({ title: "a".repeat(201) }).success
+    ).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({ body: "a".repeat(20_001) }).success
+    ).toBe(false)
+  })
+
+  it("accepts atomic Attachment adds, removals, and alt-text updates", () => {
+    const withNew = updateQuestionSchema.safeParse({
+      newAttachments: [{ uploadToken: "token.sig", altText: "  diagram  " }],
+    })
+    expect(withNew.success).toBe(true)
+    if (withNew.success) {
+      expect(withNew.data.newAttachments).toEqual([
+        { uploadToken: "token.sig", altText: "diagram" },
+      ])
+    }
+
+    expect(
+      updateQuestionSchema.safeParse({ removeAttachmentIds: ["att-1"] }).success
+    ).toBe(true)
+
+    const withUpdate = updateQuestionSchema.safeParse({
+      updatedAttachments: [
+        { id: "att-1", altText: "  New alt  " },
+        { id: "att-2", altText: null },
+      ],
+    })
+    expect(withUpdate.success).toBe(true)
+    if (withUpdate.success) {
+      expect(withUpdate.data.updatedAttachments).toEqual([
+        { id: "att-1", altText: "New alt" },
+        { id: "att-2", altText: null },
+      ])
+    }
+  })
+
+  it("enforces Attachment list limits and uniqueness", () => {
+    const tooManyNew = Array.from({ length: 5 }, (_, index) => ({
+      uploadToken: `token-${index}.sig`,
+    }))
+    expect(
+      updateQuestionSchema.safeParse({ newAttachments: tooManyNew }).success
+    ).toBe(false)
+
+    expect(
+      updateQuestionSchema.safeParse({
+        removeAttachmentIds: ["a", "a"],
+      }).success
+    ).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({
+        removeAttachmentIds: ["a", "b", "c", "d", "e"],
+      }).success
+    ).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({
+        updatedAttachments: [
+          { id: "a", altText: "one" },
+          { id: "a", altText: "two" },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({
+        updatedAttachments: Array.from({ length: 5 }, (_, index) => ({
+          id: `att-${index}`,
+          altText: null,
+        })),
+      }).success
+    ).toBe(false)
+    expect(
+      updateQuestionSchema.safeParse({
+        updatedAttachments: [{ id: "att-1", altText: "a".repeat(301) }],
+      }).success
+    ).toBe(false)
+  })
+})
+
+describe("updateAnswerSchema", () => {
+  it("requires body or Attachment edits and trims the Answer body", () => {
+    expect(updateAnswerSchema.safeParse({}).success).toBe(false)
+    expect(
+      updateAnswerSchema.safeParse({
+        newAttachments: [],
+        removeAttachmentIds: [],
+        updatedAttachments: [],
+      }).success
+    ).toBe(false)
+    expect(updateAnswerSchema.safeParse({ body: "   " }).success).toBe(false)
+
+    const result = updateAnswerSchema.safeParse({
+      body: "  Updated answer  ",
+      updatedAttachments: [{ id: "att-1", altText: "Updated alt" }],
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data).toEqual({
+        body: "Updated answer",
+        updatedAttachments: [{ id: "att-1", altText: "Updated alt" }],
+      })
+    }
+  })
+
+  it("accepts Attachment-only Answer edits and rejects invalid edit payloads", () => {
+    expect(
+      updateAnswerSchema.safeParse({ removeAttachmentIds: ["att-1"] }).success
+    ).toBe(true)
+    expect(
+      updateAnswerSchema.safeParse({
+        newAttachments: [{ uploadToken: "token.sig" }],
+      }).success
+    ).toBe(true)
+    expect(
+      updateAnswerSchema.safeParse({
+        removeAttachmentIds: ["a", "a"],
+      }).success
+    ).toBe(false)
+    expect(
+      updateAnswerSchema.safeParse({
+        newAttachments: Array.from({ length: 5 }, () => ({
+          uploadToken: "token.sig",
+        })),
+      }).success
+    ).toBe(false)
   })
 })
 

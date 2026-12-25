@@ -31,6 +31,7 @@ export const question = pgTable("question", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const answer = pgTable("answer", {
@@ -47,6 +48,7 @@ export const answer = pgTable("answer", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const questionRelations = relations(question, ({ one, many }) => ({

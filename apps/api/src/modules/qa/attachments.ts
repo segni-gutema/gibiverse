@@ -38,9 +38,9 @@ export type PreparedAttachment = {
 }
 
 export function normalizeAttachmentAltText(
-  value: string | undefined
+  value: string | null | undefined
 ): Result<string | null> {
-  if (value === undefined) {
+  if (value === undefined || value === null) {
     return ok(null)
   }
   const trimmed = value.trim()
@@ -83,6 +83,33 @@ export async function deletePromotedKeysBestEffort(
       console.error(
         "Failed to delete promoted Attachment object after rollback:",
         { storageKey: key, error: cleanupError }
+      )
+    }
+  }
+}
+
+export async function deleteRemovedAttachmentKeysBestEffort(
+  storage: StorageProvider,
+  params: {
+    keys: string[]
+    entityType: AttachmentTarget
+    entityId: string
+    questionId?: string
+  }
+): Promise<void> {
+  for (const key of params.keys) {
+    try {
+      await storage.delete(key)
+    } catch (deleteError) {
+      console.error(
+        "Failed to delete removed Attachment object from storage:",
+        {
+          entityType: params.entityType,
+          entityId: params.entityId,
+          ...(params.questionId ? { questionId: params.questionId } : {}),
+          storageKey: key,
+          error: deleteError,
+        }
       )
     }
   }

@@ -1,10 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { Check, CheckCircle2 } from "lucide-react"
+import dynamic from "next/dynamic"
+import { Check, CheckCircle2, Pencil, Trash2 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
 import { AnswerComposer } from "./answer-composer"
+import { AnswerDeleteDialog } from "./answer-delete-dialog"
+import { AnswerEditForm } from "./answer-edit-form"
 import { AttachmentGallery } from "./attachment-gallery"
 import { client } from "@gibiverse/api-client"
 import {
@@ -15,13 +18,19 @@ import {
 } from "@/app/questions/presentation"
 import { useSession } from "@/lib/auth-client"
 
-export type AnswerMetadata = Omit<AnswerItem, "body">
+const AnswerEditedPreview = dynamic(
+  () => import("./markdown-preview").then((mod) => mod.MarkdownPreview),
+  {
+    loading: () => null,
+    ssr: false,
+  }
+)
 
 interface AnswerListProps {
   questionId: string
   questionStudentId: string | null
   initialAcceptedAnswerId: string | null
-  answers: AnswerMetadata[]
+  answers: AnswerItem[]
   renderedBodies: Record<string, React.ReactNode>
   questionTitle: string
 }
@@ -48,12 +57,29 @@ export function AnswerList({
     setAcceptedAnswerId(initialAcceptedAnswerId)
   }
 
+  const [localAnswers, setLocalAnswers] = React.useState<AnswerItem[]>(answers)
+  const [prevAnswers, setPrevAnswers] = React.useState<AnswerItem[]>(answers)
+  if (answers !== prevAnswers) {
+    setPrevAnswers(answers)
+    setLocalAnswers(answers)
+  }
+
+  const [editingAnswerId, setEditingAnswerId] = React.useState<string | null>(
+    null
+  )
+  const [deleteTarget, setDeleteTarget] = React.useState<AnswerItem | null>(
+    null
+  )
+  const [editedBodies, setEditedBodies] = React.useState<
+    Record<string, string>
+  >({})
+
   const { data: session } = useSession()
   const currentUserId = session?.user?.id
-  const isAuthor = canAcceptAnswer(questionStudentId, currentUserId)
+  const isQuestionAuthor = canAcceptAnswer(questionStudentId, currentUserId)
 
   async function handleToggleAccepted(answerId: string) {
-    if (!isAuthor || acceptingId) return
+    if (!isQuestionAuthor || acceptingId) return
 
     setAcceptingId(answerId)
     setAcceptError(null)
@@ -86,6 +112,39 @@ export function AnswerList({
     }
   }
 
+  function handleAnswerSaved(updated: AnswerItem) {
+    const existing = localAnswers.find((answer) => answer.id === updated.id)
+    const nextBody =
+      typeof updated.body === "string" ? updated.body : existing?.body
+    if (nextBody !== undefined) {
+      setEditedBodies((previous) => ({
+        ...previous,
+        [updated.id]: nextBody,
+      }))
+    }
+    setLocalAnswers((previous) =>
+      previous.map((answer) =>
+        answer.id === updated.id ? { ...answer, ...updated } : answer
+      )
+    )
+    setEditingAnswerId(null)
+  }
+
+  function handleAnswerDeleted(answerId: string) {
+    setLocalAnswers((previous) =>
+      previous.filter((answer) => answer.id !== answerId)
+    )
+    setEditedBodies((previous) => {
+      const next = { ...previous }
+      delete next[answerId]
+      return next
+    })
+    setAcceptedAnswerId((previous) => (previous === answerId ? null : previous))
+    if (editingAnswerId === answerId) {
+      setEditingAnswerId(null)
+    }
+  }
+
   return (
     <section className="mt-10 space-y-6" aria-labelledby="answers-heading">
       <div className="flex items-center justify-between">
@@ -93,7 +152,8 @@ export function AnswerList({
           id="answers-heading"
           className="text-xl font-bold tracking-tight text-foreground"
         >
-          {answers.length} {answers.length === 1 ? "Answer" : "Answers"}
+          {localAnswers.length}{" "}
+          {localAnswers.length === 1 ? "Answer" : "Answers"}
         </h2>
       </div>
 
@@ -103,7 +163,7 @@ export function AnswerList({
         </p>
       ) : null}
 
-      {answers.length === 0 ? (
+      {localAnswers.length === 0 ? (
         <div
           className="rounded-lg border border-dashed p-8 text-center"
           data-testid="no-answers-prompt"
@@ -117,8 +177,12 @@ export function AnswerList({
         </div>
       ) : (
         <div className="space-y-4" data-testid="answers-list">
-          {answers.map((ans, idx) => {
+          {localAnswers.map((ans, idx) => {
             const isAccepted = isAnswerAccepted(acceptedAnswerId, ans.id)
+            const isOwnAnswer =
+              Boolean(currentUserId) && currentUserId === ans.studentId
+            const isEditing = editingAnswerId === ans.id
+            const editedBody = editedBodies[ans.id]
 
             return (
               <article
@@ -134,19 +198,35 @@ export function AnswerList({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-foreground">
                         {ans.studentName}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         answered {formatDetailDate(ans.createdAt)}
                       </span>
+                      {ans.editedAt ? (
+                        <>
+                          <span
+                            className="text-xs text-muted-foreground"
+                            aria-hidden="true"
+                          >
+                            ·
+                          </span>
+                          <span
+                            className="text-xs text-muted-foreground"
+                            data-testid={`answer-edited-indicator-${ans.id}`}
+                          >
+                            Edited {formatDetailDate(ans.editedAt)}
+                          </span>
+                        </>
+                      ) : null}
                       <span className="text-xs text-muted-foreground">
                         (#{idx + 1})
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {isAccepted ? (
                         <Badge
                           className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600"
@@ -157,7 +237,7 @@ export function AnswerList({
                         </Badge>
                       ) : null}
 
-                      {isAuthor ? (
+                      {isQuestionAuthor ? (
                         <Button
                           type="button"
                           variant={isAccepted ? "secondary" : "outline"}
@@ -182,30 +262,95 @@ export function AnswerList({
                           {isAccepted ? "Unmark Accepted" : "Mark as Accepted"}
                         </Button>
                       ) : null}
+
+                      {isOwnAnswer && !isEditing ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() => setEditingAnswerId(ans.id)}
+                            data-testid={`edit-answer-button-${ans.id}`}
+                          >
+                            <Pencil
+                              className="size-3.5"
+                              data-icon="inline-start"
+                            />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="xs"
+                            onClick={() => setDeleteTarget(ans)}
+                            data-testid={`delete-answer-button-${ans.id}`}
+                          >
+                            <Trash2
+                              className="size-3.5"
+                              data-icon="inline-start"
+                            />
+                            Delete
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
 
-                  <div
-                    className="mt-4 text-sm"
-                    data-testid={`answer-body-${ans.id}`}
-                  >
-                    {renderedBodies[ans.id]}
-                  </div>
+                  {isEditing ? (
+                    <AnswerEditForm
+                      questionId={questionId}
+                      questionTitle={questionTitle}
+                      answer={ans}
+                      onCancel={() => setEditingAnswerId(null)}
+                      onSaved={handleAnswerSaved}
+                    />
+                  ) : (
+                    <>
+                      <div
+                        className="mt-4 text-sm"
+                        data-testid={`answer-body-${ans.id}`}
+                      >
+                        {editedBody !== undefined ? (
+                          <AnswerEditedPreview
+                            content={editedBody}
+                            className="text-sm"
+                          />
+                        ) : (
+                          renderedBodies[ans.id]
+                        )}
+                      </div>
 
-                  <AttachmentGallery
-                    attachments={ans.attachments}
-                    fallback={{
-                      kind: "answer",
-                      authorName: ans.studentName,
-                    }}
-                    testId={`answer-attachment-gallery-${ans.id}`}
-                  />
+                      <AttachmentGallery
+                        attachments={ans.attachments}
+                        fallback={{
+                          kind: "answer",
+                          authorName: ans.studentName,
+                        }}
+                        testId={`answer-attachment-gallery-${ans.id}`}
+                      />
+                    </>
+                  )}
                 </div>
               </article>
             )
           })}
         </div>
       )}
+
+      <AnswerDeleteDialog
+        open={deleteTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null)
+        }}
+        questionId={questionId}
+        answer={deleteTarget}
+        isAccepted={
+          deleteTarget
+            ? isAnswerAccepted(acceptedAnswerId, deleteTarget.id)
+            : false
+        }
+        onDeleted={handleAnswerDeleted}
+      />
 
       <div className="mt-12 space-y-3 border-t pt-6">
         <h3 className="text-lg font-semibold text-foreground">Your Answer</h3>

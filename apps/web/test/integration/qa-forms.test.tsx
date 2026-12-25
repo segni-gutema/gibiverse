@@ -410,6 +410,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
     courseId: "course_cs101",
     courseCode: "CS101",
     courseName: "Introduction to Computer Science",
+    universityId: "uni_aau",
     studentId: "student-author-1",
     studentName: "Abebe Bikila",
     title: "What is dynamic programming?",
@@ -418,6 +419,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
     acceptedAnswerId: null,
     createdAt: "2026-12-01T10:00:00.000Z",
     updatedAt: "2026-12-01T10:00:00.000Z",
+    editedAt: null,
     attachments: [],
     answers: [
       {
@@ -430,6 +432,7 @@ describe("QuestionDiscussion (MSW Accepted Answer toggle)", () => {
         attachments: [],
         createdAt: "2026-12-01T11:00:00.000Z",
         updatedAt: "2026-12-01T11:00:00.000Z",
+        editedAt: null,
       },
     ],
   }

@@ -3,9 +3,10 @@ import Link from "next/link"
 import { ArrowLeft, MessageCircle } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
-import { AnswerList, type AnswerMetadata } from "./answer-list"
+import { AnswerList } from "./answer-list"
 import { AttachmentGallery } from "./attachment-gallery"
 import { MarkdownContent } from "./markdown-content"
+import { QuestionActions } from "./question-actions"
 import {
   formatDetailDate,
   type QuestionDetail,
@@ -24,12 +25,6 @@ export function QuestionDiscussion({
 }: QuestionDiscussionProps) {
   const question = initialQuestion
 
-  const answers: AnswerMetadata[] = question.answers.map(
-    ({ body, ...metadata }) => {
-      void body
-      return metadata
-    }
-  )
   const renderedBodies: Record<string, React.ReactNode> = {}
   for (const answer of question.answers) {
     renderedBodies[answer.id] = (
@@ -76,10 +71,32 @@ export function QuestionDiscussion({
             <time dateTime={question.createdAt}>
               {formatDetailDate(question.createdAt)}
             </time>
+            {question.editedAt ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span data-testid="question-edited-indicator">
+                  Edited {formatDetailDate(question.editedAt)}
+                </span>
+              </>
+            ) : null}
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <MessageCircle className="size-3.5" aria-hidden="true" />
               <span>{question.answerCount} answers</span>
+            </span>
+            <span className="ml-auto">
+              <QuestionActions
+                question={{
+                  id: question.id,
+                  title: question.title,
+                  body: question.body,
+                  courseId: question.courseId,
+                  universityId: question.universityId,
+                  attachments: question.attachments,
+                  studentId: question.studentId,
+                  answerCount: question.answerCount,
+                }}
+              />
             </span>
           </div>
 
@@ -99,7 +116,7 @@ export function QuestionDiscussion({
         questionId={question.id}
         questionStudentId={question.studentId}
         initialAcceptedAnswerId={question.acceptedAnswerId}
-        answers={answers}
+        answers={question.answers}
         renderedBodies={renderedBodies}
         questionTitle={question.title}
       />

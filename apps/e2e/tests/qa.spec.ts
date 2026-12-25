@@ -315,3 +315,301 @@ test.describe("Q&A Attachment upload, gallery, lightbox, and card count", () => 
     await expect(page.getByRole("dialog")).toHaveCount(0)
   })
 })
+
+test.describe("Q&A author editing, Attachment edits, delete warnings, and Edited indicators", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop-chromium",
+      "Q&A mutation journeys run on desktop-chromium"
+    )
+  })
+
+  test("Author edits a Question and its Attachments, edits an Answer inline, and sees Edited indicators", async ({
+    page,
+    seedStudent,
+  }) => {
+    const uniqueId = crypto.randomUUID().slice(0, 8)
+    const questionTitle = `E2E Editable Question ${uniqueId}`
+    const updatedTitle = `E2E Edited Question ${uniqueId}`
+    const student = await seedStudent()
+    await signInStudentViaUi(page, student)
+
+    const pngBuffer = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64"
+    )
+
+    await page.goto("/questions/ask")
+    const form = page.getByTestId("ask-question-form")
+    await expect(form).toBeVisible()
+    await selectSeededCourse(page)
+    await form.getByLabel("Title").fill(questionTitle)
+    await form
+      .getByLabel("Question body")
+      .fill("Original question body for editing.")
+    await form.getByTestId("attachment-file-input").setInputFiles([
+      { name: "first.png", mimeType: "image/png", buffer: pngBuffer },
+      { name: "second.png", mimeType: "image/png", buffer: pngBuffer },
+    ])
+    await expect(form.locator('[aria-label="Uploading image"]')).toHaveCount(0)
+    await form
+      .getByRole("button", { name: "Select image 1: first.png" })
+      .click()
+    await form.getByTestId("attachment-alt-input").fill("First diagram")
+    await form
+      .getByRole("button", { name: "Select image 2: second.png" })
+      .click()
+    await form.getByTestId("attachment-alt-input").fill("Second diagram")
+    await form.getByRole("button", { name: "Post Question" }).click()
+    await page.waitForURL(/\/questions$/)
+
+    await page.getByRole("link", { name: questionTitle }).click()
+    await page.waitForURL(/\/questions\/[^/]+$/)
+    const questionApiPath = new URL(page.url()).pathname.replace(
+      /^\/questions\//,
+      "/api/questions/"
+    )
+    await expect(page.getByTestId("question-edited-indicator")).toHaveCount(0)
+    await expect(page.getByTestId("question-author-actions")).toBeVisible()
+    await expect(page.getByTestId("question-delete-button")).toBeEnabled()
+
+    // Edit the Question and its Attachments atomically in the modal Dialog.
+    await page.getByTestId("question-edit-button").click()
+    const editDialog = page.getByRole("dialog")
+    await expect(editDialog).toBeVisible()
+    await expect(
+      editDialog.getByRole("heading", { name: "Edit Question" })
+    ).toBeVisible()
+    await expect(
+      editDialog.getByTestId("university-combobox-trigger")
+    ).not.toBeDisabled()
+    await editDialog.getByTestId("question-edit-title-input").fill(updatedTitle)
+    await editDialog
+      .getByTestId("question-edit-body-input")
+      .fill("Updated question body with **new** content.")
+
+    const editComposer = editDialog.getByTestId("composer-attachments")
+    await editComposer
+      .getByRole("button", { name: "Select image 1: First diagram" })
+      .click()
+    await editDialog.getByTestId("attachment-alt-input").fill("Updated diagram")
+    await editComposer
+      .getByRole("button", { name: "Remove Second diagram" })
+      .click()
+    await editDialog.getByTestId("attachment-file-input").setInputFiles({
+      name: "replacement.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    })
+    await expect(
+      editDialog.locator('[aria-label="Uploading image"]')
+    ).toHaveCount(0)
+    await editComposer
+      .getByRole("button", { name: "Select image 2: replacement.png" })
+      .click()
+    await editDialog
+      .getByTestId("attachment-alt-input")
+      .fill("Replacement diagram")
+    await editDialog.getByTestId("question-edit-submit").click()
+    await expect(editDialog).not.toBeVisible()
+
+    await expect(
+      page.getByRole("heading", { name: updatedTitle, level: 1 })
+    ).toBeVisible()
+    await expect(page.getByTestId("question-edited-indicator")).toHaveText(
+      /^Edited /
+    )
+    const questionGallery = page.getByTestId("question-attachment-gallery")
+    await expect(
+      questionGallery.locator('[data-testid^="attachment-image-"]')
+    ).toHaveCount(2)
+    await expect(questionGallery.getByText("Updated diagram")).toBeVisible()
+    await expect(questionGallery.getByText("Replacement diagram")).toBeVisible()
+    await expect(questionGallery.getByText("Second diagram")).toHaveCount(0)
+
+    const editedQuestionRes = await page.request.get(questionApiPath)
+    expect(editedQuestionRes.status()).toBe(200)
+    const editedQuestion = (await editedQuestionRes.json()) as {
+      title: string
+      body: string
+      editedAt: string | null
+      attachments: Array<{
+        altText: string | null
+        url: string
+      }>
+    }
+    expect(editedQuestion.title).toBe(updatedTitle)
+    expect(editedQuestion.body).toBe(
+      "Updated question body with **new** content."
+    )
+    expect(editedQuestion.editedAt).toBeTruthy()
+    expect(editedQuestion.attachments).toHaveLength(2)
+    expect(
+      editedQuestion.attachments.map((attachment) => attachment.altText).sort()
+    ).toEqual(["Replacement diagram", "Updated diagram"])
+
+    // Post an Answer, mark it accepted, then edit it inline.
+    const answerComposer = page.getByTestId("answer-composer-form")
+    await answerComposer
+      .getByTestId("answer-body-input")
+      .fill("Original inline answer body.")
+    await answerComposer.getByTestId("submit-answer-button").click()
+    await expect(page.getByTestId("answers-list")).toContainText(
+      "Original inline answer body."
+    )
+    await expect(page.getByTestId("question-delete-button")).toBeDisabled()
+    await expect(
+      page.getByTestId("question-delete-disabled-reason")
+    ).toHaveText("Cannot delete a question that has answers")
+
+    const acceptedResponse = await page.request.get(questionApiPath)
+    const detailBeforeEdit = (await acceptedResponse.json()) as {
+      answers: Array<{ id: string }>
+    }
+    const answerId = detailBeforeEdit.answers[0]!.id
+    await page.getByTestId(`accept-button-${answerId}`).click()
+    await expect(page.getByTestId(`accepted-badge-${answerId}`)).toBeVisible()
+    await expect(
+      page.getByTestId(`answer-edited-indicator-${answerId}`)
+    ).toHaveCount(0)
+
+    await page.getByTestId(`edit-answer-button-${answerId}`).click()
+    const answerForm = page.getByTestId(`answer-edit-form-${answerId}`)
+    await expect(answerForm).toBeVisible()
+    await answerForm
+      .getByTestId("answer-edit-body-input")
+      .fill("Updated inline answer body.")
+    await answerForm.getByTestId("answer-edit-submit").click()
+    await expect(answerForm).not.toBeVisible()
+    await expect(page.getByTestId(`answer-body-${answerId}`)).toContainText(
+      "Updated inline answer body."
+    )
+    await expect(
+      page.getByTestId(`answer-edited-indicator-${answerId}`)
+    ).toHaveText(/^Edited /)
+    await expect(page.getByTestId(`accepted-badge-${answerId}`)).toBeVisible()
+
+    const editedDetailRes = await page.request.get(questionApiPath)
+    const editedDetail = (await editedDetailRes.json()) as {
+      acceptedAnswerId: string | null
+      answers: Array<{ id: string; editedAt: string | null; body: string }>
+    }
+    expect(editedDetail.acceptedAnswerId).toBe(answerId)
+    expect(editedDetail.answers[0]?.editedAt).toBeTruthy()
+    expect(editedDetail.answers[0]?.body).toBe("Updated inline answer body.")
+
+    // Destructive Answer dialog warns about clearing Accepted Answer status.
+    await page.getByTestId(`delete-answer-button-${answerId}`).click()
+    const answerDeleteDialog = page.getByRole("dialog")
+    await expect(answerDeleteDialog).toBeVisible()
+    await expect(
+      answerDeleteDialog.getByRole("heading", { name: "Delete Answer" })
+    ).toBeVisible()
+    await expect(
+      answerDeleteDialog.getByTestId("accepted-answer-delete-warning")
+    ).toHaveText("The Accepted Answer status will be cleared.")
+    await expect(answerDeleteDialog).toContainText(
+      /clear the Accepted Answer status/i
+    )
+    await answerDeleteDialog.getByTestId("answer-delete-cancel").click()
+    await expect(answerDeleteDialog).not.toBeVisible()
+  })
+
+  test("Author deletes an Accepted Answer and then deletes the unanswered Question", async ({
+    page,
+    seedStudent,
+  }) => {
+    const uniqueId = crypto.randomUUID().slice(0, 8)
+    const questionTitle = `E2E Deletable Question ${uniqueId}`
+    const student = await seedStudent()
+    await signInStudentViaUi(page, student)
+
+    const createQuestionRes = await page.request.post("/api/questions", {
+      data: {
+        courseId: "course_cs201",
+        title: questionTitle,
+        body: "Question with an Accepted Answer to delete.",
+      },
+    })
+    expect(createQuestionRes.ok()).toBe(true)
+    const createdQuestion = (await createQuestionRes.json()) as { id: string }
+
+    const createAnswerRes = await page.request.post(
+      `/api/questions/${createdQuestion.id}/answers`,
+      {
+        data: {
+          body: "Answer that will be accepted and deleted.",
+        },
+      }
+    )
+    expect(createAnswerRes.ok()).toBe(true)
+    const createdAnswer = (await createAnswerRes.json()) as { id: string }
+
+    const acceptRes = await page.request.post(
+      `/api/questions/${createdQuestion.id}/accept`,
+      { data: { answerId: createdAnswer.id } }
+    )
+    expect(acceptRes.ok()).toBe(true)
+
+    await page.goto(`/questions/${createdQuestion.id}`)
+    await expect(
+      page.getByRole("heading", { name: questionTitle, level: 1 })
+    ).toBeVisible()
+    await expect(page.getByTestId("question-delete-button")).toBeDisabled()
+    await expect(
+      page.getByTestId("question-delete-disabled-reason")
+    ).toHaveText("Cannot delete a question that has answers")
+    await expect(
+      page.getByTestId(`accepted-badge-${createdAnswer.id}`)
+    ).toBeVisible()
+
+    await page.getByTestId(`delete-answer-button-${createdAnswer.id}`).click()
+    const answerDialog = page.getByRole("dialog")
+    await expect(answerDialog).toBeVisible()
+    await expect(
+      answerDialog.getByTestId("accepted-answer-delete-warning")
+    ).toBeVisible()
+    await answerDialog
+      .getByRole("button", { name: "Delete Permanently" })
+      .click()
+    await expect(answerDialog).not.toBeVisible()
+    await expect(
+      page.getByTestId(`answer-card-${createdAnswer.id}`)
+    ).toHaveCount(0)
+    await expect(page.getByTestId("no-answers-prompt")).toBeVisible()
+
+    const afterAnswerDelete = await page.request.get(
+      `/api/questions/${createdQuestion.id}`
+    )
+    expect(afterAnswerDelete.status()).toBe(200)
+    const detailAfterAnswerDelete = (await afterAnswerDelete.json()) as {
+      acceptedAnswerId: string | null
+      answerCount: number
+      answers: unknown[]
+    }
+    expect(detailAfterAnswerDelete.acceptedAnswerId).toBeNull()
+    expect(detailAfterAnswerDelete.answerCount).toBe(0)
+    expect(detailAfterAnswerDelete.answers).toHaveLength(0)
+
+    await expect(page.getByTestId("question-delete-button")).toBeEnabled()
+    await expect(
+      page.getByTestId("question-delete-disabled-reason")
+    ).toHaveCount(0)
+    await page.getByTestId("question-delete-button").click()
+    const questionDialog = page.getByRole("dialog")
+    await expect(questionDialog).toBeVisible()
+    await expect(
+      questionDialog.getByRole("heading", { name: "Delete Question" })
+    ).toBeVisible()
+    await expect(questionDialog).toContainText(questionTitle)
+    await expect(questionDialog).toContainText(/cannot be undone/i)
+    await questionDialog
+      .getByRole("button", { name: "Delete Permanently" })
+      .click()
+    await page.waitForURL(/\/questions$/)
+    const deletedDetailRes = await page.request.get(
+      `/api/questions/${createdQuestion.id}`
+    )
+    expect(deletedDetailRes.status()).toBe(404)
+  })
+})
