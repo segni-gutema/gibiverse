@@ -254,6 +254,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -285,9 +288,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.14.0(jiti@2.7.0)(supports-color@7.2.0)
-      tsx:
-        specifier: 'catalog:'
-        version: 4.23.15
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
