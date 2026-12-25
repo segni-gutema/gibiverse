@@ -201,6 +201,12 @@ describe("parseEnv", () => {
         "https://app.example.com, https://api.example.com",
       GOOGLE_CLIENT_ID: "real-google-id",
       GOOGLE_CLIENT_SECRET: "real-google-secret",
+      STORAGE_PROVIDER: "s3",
+      S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+      S3_BUCKET: "gibiverse-private",
+      S3_REGION: "us-west-004",
+      S3_ACCESS_KEY_ID: "key-id",
+      S3_SECRET_ACCESS_KEY: "secret-key",
       EMAIL_PROVIDER: "brevo",
       EMAIL_FROM: "Gibiverse <no-reply@example.com>",
       BREVO_API_KEY: "xkeysib-real-key",
@@ -213,6 +219,7 @@ describe("parseEnv", () => {
       "https://app.example.com",
       "https://api.example.com",
     ])
+    expect(config.storage.provider).toBe("s3")
     expect(config.email.provider).toBe("brevo")
     expect(config.email.from).toBe("Gibiverse <no-reply@example.com>")
     expect(config.email.brevoApiKey).toBe("xkeysib-real-key")
@@ -227,6 +234,12 @@ describe("parseEnv", () => {
       BETTER_AUTH_TRUSTED_ORIGINS: "https://app.example.com",
       GOOGLE_CLIENT_ID: "real-google-id",
       GOOGLE_CLIENT_SECRET: "real-google-secret",
+      STORAGE_PROVIDER: "s3",
+      S3_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
+      S3_BUCKET: "gibiverse-private",
+      S3_REGION: "us-west-004",
+      S3_ACCESS_KEY_ID: "key-id",
+      S3_SECRET_ACCESS_KEY: "secret-key",
     }
 
     // Defaults to brevo in production and fails when EMAIL_FROM is missing
@@ -291,6 +304,13 @@ describe("parseEnv", () => {
       BREVO_API_KEY: "xkeysib-real-key",
       STORAGE_PROVIDER: "s3",
     }
+
+    expect(() =>
+      parseEnv({
+        ...validProdBase,
+        STORAGE_PROVIDER: "local",
+      })
+    ).toThrow(/STORAGE_PROVIDER/)
 
     expect(() => parseEnv(validProdBase)).toThrow(/S3_ENDPOINT/)
 

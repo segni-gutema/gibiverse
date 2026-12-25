@@ -122,9 +122,13 @@ export function createApp(deps: AppDeps = {}) {
     .route("/api/search", createSearchRoutes({ search }))
     .route("/api/overview", createOverviewRoutes({ overview }))
 
-  // Public root
+  // Public root & lightweight liveness health check (for Railway)
   app.get("/", (c) => {
     return c.text("Hello Hono!")
+  })
+
+  app.get("/health", (c) => {
+    return c.json({ status: "ok" })
   })
 
   // Non-production test fixture endpoints

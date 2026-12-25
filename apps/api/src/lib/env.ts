@@ -39,7 +39,7 @@ const rawEnvSchema = z.object({
   BETTER_AUTH_TRUSTED_ORIGINS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-  STORAGE_PROVIDER: z.enum(["local", "s3"]).optional().default("local"),
+  STORAGE_PROVIDER: z.enum(["local", "s3"]).optional(),
   STORAGE_LOCAL_PATH: z.string().min(1).optional().default("./uploads"),
   S3_ENDPOINT: z.string().min(1).optional(),
   S3_BUCKET: z.string().min(1).optional(),
@@ -237,7 +237,14 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
       ? trustedOrigins
       : DEFAULT_TRUSTED_ORIGINS
 
-  if (isProduction && parsed.STORAGE_PROVIDER === "s3") {
+  const storageProvider =
+    parsed.STORAGE_PROVIDER ?? (isProduction ? "s3" : "local")
+
+  if (isProduction && storageProvider !== "s3") {
+    throw new Error('STORAGE_PROVIDER must be "s3" when NODE_ENV=production')
+  }
+
+  if (isProduction && storageProvider === "s3") {
     const missing: string[] = []
     if (!parsed.S3_ENDPOINT) missing.push("S3_ENDPOINT")
     if (!parsed.S3_BUCKET) missing.push("S3_BUCKET")
@@ -311,7 +318,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
       clientSecret: googleClientSecret,
     },
     storage: {
-      provider: parsed.STORAGE_PROVIDER,
+      provider: storageProvider,
       localPath: parsed.STORAGE_LOCAL_PATH,
       s3: {
         endpoint: parsed.S3_ENDPOINT,
