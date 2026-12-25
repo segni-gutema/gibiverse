@@ -73,10 +73,8 @@ export const domainRules: GlossaryRule[] = [
     preferred: "academic period(s)",
   },
 
-  // Student: _Avoid_: Member, account, profile
+  // User / Student: _Avoid_: Member (Account and Profile are canonical per ADR 0010)
   { pattern: /\bmembers?\b/i, avoid: "member(s)", preferred: "student(s)" },
-  { pattern: /\baccounts?\b/i, avoid: "account(s)", preferred: "student(s)" },
-  { pattern: /\bprofiles?\b/i, avoid: "profile(s)", preferred: "student(s)" },
 
   // Q&A / Question: _Avoid_: Discussion thread, thread, topic
   {

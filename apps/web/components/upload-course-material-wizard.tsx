@@ -31,15 +31,16 @@ import {
   SelectValue,
 } from "@gibiverse/ui/components/select"
 import { CoursePicker } from "@/components/course-picker"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import {
+  COURSE_MATERIAL_ACCEPT,
   MAX_FILE_SIZE_MB,
   courseMaterialTypeOptions,
   academicPeriodOptions,
   type CourseMaterialType,
 } from "@gibiverse/shared/types"
 import { formatBytes } from "@gibiverse/shared/utils"
-import { uploadCourseMaterialSchema } from "@gibiverse/shared/validation"
+import { courseMaterialUploadIntentSchema } from "@gibiverse/shared/validation"
 import {
   detectCourseMaterialType,
   sanitizeTitleFromFilename,
@@ -51,7 +52,6 @@ export type UploadCourseMaterialWizardProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   universities: University[]
-  courses: Course[]
   initialCourseId?: string
   initialUniversityId?: string
 }
@@ -62,7 +62,6 @@ export function UploadCourseMaterialWizard({
   open,
   onOpenChange,
   universities,
-  courses,
   initialCourseId,
   initialUniversityId,
 }: UploadCourseMaterialWizardProps) {
@@ -74,11 +73,7 @@ export function UploadCourseMaterialWizard({
   const [fileError, setFileError] = React.useState<string | null>(null)
   const [formatLabel, setFormatLabel] = React.useState<string | null>(null)
 
-  const resolvedUnivId =
-    initialUniversityId ??
-    (initialCourseId
-      ? (courses.find((c) => c.id === initialCourseId)?.universityId ?? null)
-      : null)
+  const resolvedUnivId = initialUniversityId ?? null
 
   const [title, setTitle] = React.useState("")
   const [courseId, setCourseId] = React.useState<string | null>(
@@ -158,12 +153,14 @@ export function UploadCourseMaterialWizard({
   async function startUpload() {
     if (!selectedFile || !courseId || !title.trim()) return
 
-    const validation = uploadCourseMaterialSchema.safeParse({
-      file: selectedFile,
+    const validation = courseMaterialUploadIntentSchema.safeParse({
       title,
       courseId,
       courseMaterialType,
       academicPeriod,
+      fileName: selectedFile.name,
+      mimeType: selectedFile.type,
+      fileSize: selectedFile.size,
     })
 
     if (!validation.success) {
@@ -181,7 +178,7 @@ export function UploadCourseMaterialWizard({
     try {
       const result = await uploadCourseMaterial(
         {
-          file: validation.data.file,
+          file: selectedFile,
           title: validation.data.title,
           courseId: validation.data.courseId,
           courseMaterialType: validation.data.courseMaterialType,
@@ -256,13 +253,13 @@ export function UploadCourseMaterialWizard({
                   Drop a file here, or click to browse
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  PDF, DOCX, PPTX, PNG, JPG, WebP · up to {MAX_FILE_SIZE_MB} MB
+                  PDF, DOCX, PPTX · up to {MAX_FILE_SIZE_MB} MB
                 </p>
                 <input
                   ref={fileInputRef}
                   type="file"
                   className="hidden"
-                  accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg,.webp"
+                  accept={COURSE_MATERIAL_ACCEPT}
                   onChange={(e) => {
                     const file = e.target.files?.[0]
                     if (file) handleFileSelected(file)
@@ -319,7 +316,6 @@ export function UploadCourseMaterialWizard({
 
               <CoursePicker
                 universities={universities}
-                courses={courses}
                 universityId={universityId}
                 courseId={courseId}
                 onUniversityChange={setUniversityId}

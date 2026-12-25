@@ -1,9 +1,11 @@
+import { DELETED_USER_NAME } from "@gibiverse/shared/types"
 import { count, desc, eq, sql } from "drizzle-orm"
 import { course, university } from "../../db/schema/academic.js"
 import { user as student } from "../../db/schema/auth.js"
 import { question } from "../../db/schema/question.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
 import { ok, type Db, type Result, type DomainError } from "../../lib/result.js"
+import { questionAttachmentCountSql } from "../qa/attachments.js"
 
 export type { DomainError as OverviewError }
 export type OverviewResult<T> = Result<T>
@@ -74,18 +76,14 @@ export function createOverview(deps: { db: Db }) {
           courseCode: course.code,
           courseName: course.name,
           studentId: question.userId,
-          studentName: student.name,
-          voteScore: question.voteScore,
+          studentName: sql<string>`COALESCE(${student.name}, ${DELETED_USER_NAME})`,
           answerCount: question.answerCount,
+          attachmentCount: questionAttachmentCountSql,
         })
         .from(question)
         .innerJoin(course, eq(question.courseId, course.id))
-        .innerJoin(student, eq(question.userId, student.id))
-        // Rank by discussion activity: answers weighted 2x + vote score, then recency
-        .orderBy(
-          desc(sql`${question.answerCount} * 2 + ${question.voteScore}`),
-          desc(question.createdAt)
-        )
+        .leftJoin(student, eq(question.userId, student.id))
+        .orderBy(desc(question.createdAt), desc(question.id))
         .limit(6),
     ])
 

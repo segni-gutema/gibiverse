@@ -1,12 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
-import { describe, expect, test } from "vitest"
+import { beforeEach, describe, expect, test } from "vitest"
 import { CourseMaterialCatalogClient } from "../../app/course-materials/course-material-catalog-client.js"
 import { QuestionCatalogClient } from "../../app/questions/question-catalog-client.js"
 import type { CatalogCourseMaterial } from "../../app/course-materials/presentation.js"
 import type { CatalogQuestion } from "../../app/questions/presentation.js"
-import { SAMPLE_COURSES, SAMPLE_UNIVERSITIES } from "../fixtures.js"
+import { SAMPLE_UNIVERSITIES } from "../fixtures.js"
 import { createDeferred, server, setupMswServer } from "./msw-server.js"
 
 setupMswServer(
@@ -29,6 +29,14 @@ const INITIAL_MATERIALS: CatalogCourseMaterial[] = [
   },
 ]
 
+const PAGE_2_MATERIAL: CatalogCourseMaterial = {
+  ...INITIAL_MATERIALS[0]!,
+  id: "cm-2",
+  title: "CS101 Final Notes",
+  courseMaterialType: "notes",
+  createdAt: "2026-11-09T12:00:00.000Z",
+}
+
 const INITIAL_QUESTIONS: CatalogQuestion[] = [
   {
     id: "q-1",
@@ -39,15 +47,26 @@ const INITIAL_QUESTIONS: CatalogQuestion[] = [
     studentName: "Abebe Bikila",
     title: "Binary search edge cases",
     body: "How to avoid integer overflow?",
-    voteScore: 5,
-    studentVote: null,
     answerCount: 1,
+    attachmentCount: 0,
     createdAt: "2026-11-10T12:00:00.000Z",
   },
 ]
 
-describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
-  test("filters by Course Material Type, shows loading indicator, and resets empty state", async () => {
+const PAGE_2_QUESTION: CatalogQuestion = {
+  ...INITIAL_QUESTIONS[0]!,
+  id: "q-2",
+  title: "Older unanswered question",
+  answerCount: 0,
+  createdAt: "2026-11-08T12:00:00.000Z",
+}
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/catalog-test")
+})
+
+describe("CourseMaterialCatalogClient (MSW keyset pagination, filtering & URL sync)", () => {
+  test("filters by Course Material Type, shows loading indicator, syncs URL, and resets empty state", async () => {
     const user = userEvent.setup()
     const deferred = createDeferred()
     let capturedType: string | null = null
@@ -58,14 +77,17 @@ describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
           "courseMaterialType"
         )
         await deferred.promise
-        return HttpResponse.json(capturedType ? [] : INITIAL_MATERIALS)
+        return HttpResponse.json({
+          items: capturedType ? [] : INITIAL_MATERIALS,
+          nextCursor: null,
+          hasMore: false,
+        })
       })
     )
 
     render(
       <CourseMaterialCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseMaterials={INITIAL_MATERIALS}
       />
     )
@@ -74,6 +96,7 @@ describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
 
     expect(await screen.findByText("Updating…")).toBeInTheDocument()
     expect(capturedType).toBe("notes")
+    expect(window.location.search).toBe("?courseMaterialType=notes")
 
     deferred.resolve()
 
@@ -85,6 +108,44 @@ describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
     expect(
       await screen.findByTestId("course-material-card-cm-1")
     ).toBeInTheDocument()
+    expect(window.location.search).toBe("")
+  })
+
+  test("appends next keyset page via Load more without writing ?cursor= into the URL", async () => {
+    const user = userEvent.setup()
+    const capturedCursors: Array<string | null> = []
+
+    server.use(
+      http.get("*/api/course-materials", ({ request }) => {
+        capturedCursors.push(new URL(request.url).searchParams.get("cursor"))
+        return HttpResponse.json({
+          items: [PAGE_2_MATERIAL],
+          nextCursor: null,
+          hasMore: false,
+        })
+      })
+    )
+
+    render(
+      <CourseMaterialCatalogClient
+        universities={SAMPLE_UNIVERSITIES}
+        initialCourseMaterials={INITIAL_MATERIALS}
+        initialNextCursor="cursor-page-2"
+        initialHasMore={true}
+      />
+    )
+
+    await user.click(screen.getByTestId("course-materials-load-more"))
+
+    expect(
+      await screen.findByTestId("course-material-card-cm-2")
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("course-material-card-cm-1")).toBeInTheDocument()
+    expect(
+      screen.queryByTestId("course-materials-load-more")
+    ).not.toBeInTheDocument()
+    expect(capturedCursors).toEqual(["cursor-page-2"])
+    expect(window.location.search).not.toContain("cursor")
   })
 
   test("surfaces role=alert error on HTTP 500", async () => {
@@ -98,7 +159,6 @@ describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
     render(
       <CourseMaterialCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialCourseMaterials={INITIAL_MATERIALS}
       />
     )
@@ -111,43 +171,94 @@ describe("CourseMaterialCatalogClient (MSW filtering & error states)", () => {
   })
 })
 
-describe("QuestionCatalogClient (MSW sorting & error states)", () => {
-  test("sorts Questions via API query params and surfaces network errors", async () => {
+describe("QuestionCatalogClient (MSW keyset pagination, unanswered toggle & error states)", () => {
+  test("toggles Unanswered filter, switches sort to Oldest, syncs URL, and surfaces network errors", async () => {
     const user = userEvent.setup()
-    const capturedSorts: Array<string | null> = []
+    const capturedQueries: Array<{
+      sort: string | null
+      unanswered: string | null
+    }> = []
 
     server.use(
       http.get("*/api/questions", ({ request }) => {
-        capturedSorts.push(new URL(request.url).searchParams.get("sort"))
-        return HttpResponse.json([
-          {
-            ...INITIAL_QUESTIONS[0]!,
-            id: "q-voted",
-            title: "Top Voted Question",
-            voteScore: 42,
-          },
-        ])
+        const sp = new URL(request.url).searchParams
+        capturedQueries.push({
+          sort: sp.get("sort"),
+          unanswered: sp.get("unanswered"),
+        })
+        return HttpResponse.json({
+          items: [PAGE_2_QUESTION],
+          nextCursor: null,
+          hasMore: false,
+        })
       })
     )
 
     render(
       <QuestionCatalogClient
         universities={SAMPLE_UNIVERSITIES}
-        courses={SAMPLE_COURSES}
         initialQuestions={INITIAL_QUESTIONS}
       />
     )
 
-    await user.click(screen.getByRole("button", { name: "Most Voted" }))
+    await user.click(screen.getByTestId("question-unanswered-toggle"))
 
     await waitFor(() => {
-      expect(screen.getByText("Top Voted Question")).toBeInTheDocument()
+      expect(screen.getByText("Older unanswered question")).toBeInTheDocument()
     })
-    expect(capturedSorts).toEqual(["most_voted"])
+    expect(capturedQueries[0]).toEqual({
+      sort: "newest",
+      unanswered: "true",
+    })
+    expect(window.location.search).toBe("?unanswered=true")
+
+    await user.click(screen.getByRole("button", { name: "Oldest" }))
+    await waitFor(() => {
+      expect(capturedQueries[1]).toEqual({
+        sort: "oldest",
+        unanswered: "true",
+      })
+    })
+    expect(window.location.search).toBe("?unanswered=true&sort=oldest")
 
     server.use(http.get("*/api/questions", () => HttpResponse.error()))
-    await user.click(screen.getByRole("button", { name: "Unanswered" }))
+    await user.click(screen.getByRole("button", { name: "Newest" }))
 
     expect(await screen.findByRole("alert")).toBeInTheDocument()
+  })
+
+  test("appends next keyset page of Questions without writing ?cursor= into the URL", async () => {
+    const user = userEvent.setup()
+    const capturedCursors: Array<string | null> = []
+
+    server.use(
+      http.get("*/api/questions", ({ request }) => {
+        capturedCursors.push(new URL(request.url).searchParams.get("cursor"))
+        return HttpResponse.json({
+          items: [PAGE_2_QUESTION],
+          nextCursor: null,
+          hasMore: false,
+        })
+      })
+    )
+
+    render(
+      <QuestionCatalogClient
+        universities={SAMPLE_UNIVERSITIES}
+        initialQuestions={INITIAL_QUESTIONS}
+        initialNextCursor="q-cursor-2"
+        initialHasMore={true}
+      />
+    )
+
+    await user.click(screen.getByTestId("questions-load-more"))
+
+    expect(
+      await screen.findByText("Older unanswered question")
+    ).toBeInTheDocument()
+    expect(screen.getByText("Binary search edge cases")).toBeInTheDocument()
+    expect(screen.queryByTestId("questions-load-more")).not.toBeInTheDocument()
+    expect(capturedCursors).toEqual(["q-cursor-2"])
+    expect(window.location.search).not.toContain("cursor")
   })
 })

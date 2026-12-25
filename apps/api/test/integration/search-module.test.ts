@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import db from "../../src/db/index.js"
 import { createSearch } from "../../src/modules/search/index.js"
-import { seedVote } from "./course-material-helpers.js"
 import {
   createTestScope,
   seedAcademicHierarchy,
@@ -45,14 +44,6 @@ async function seedSearchModuleFixture(prefix: string) {
     label: "q",
     title: `LR Parser Question ${suffix}`,
     body: "How does shift-reduce parsing work?",
-    voteScore: 1,
-  })
-  await seedVote({
-    scope,
-    userId: student.id,
-    targetType: "question",
-    targetId: q.id,
-    value: 1,
   })
 
   return { scope, suffix, academic, student, material, question: q }
@@ -70,26 +61,17 @@ describe("Search module integration", () => {
     expect(res.data[0]?.id).toBe(fx.material.id)
   })
 
-  it("searchQuestions enriches studentVote for authenticated Student and null for guest", async () => {
+  it("searchQuestions returns matching Questions without vote fields", async () => {
     const fx = await seedSearchModuleFixture("srchmod_q")
 
-    const authRes = await search.searchQuestions({
+    const res = await search.searchQuestions({
       query: `LR Parser Question ${fx.suffix}`,
-      student: { id: fx.student.id, name: fx.student.name },
     })
-    expect(authRes.ok).toBe(true)
-    if (!authRes.ok) return
-    expect(authRes.data).toHaveLength(1)
-    expect(authRes.data[0]?.studentVote).toBe(1)
-
-    const guestRes = await search.searchQuestions({
-      query: `LR Parser Question ${fx.suffix}`,
-      student: null,
-    })
-    expect(guestRes.ok).toBe(true)
-    if (!guestRes.ok) return
-    expect(guestRes.data).toHaveLength(1)
-    expect(guestRes.data[0]?.studentVote).toBeNull()
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(res.data).toHaveLength(1)
+    expect("voteScore" in res.data[0]!).toBe(false)
+    expect("studentVote" in res.data[0]!).toBe(false)
   })
 
   it("searchCourses returns matching Courses with counts", async () => {
@@ -109,7 +91,6 @@ describe("Search module integration", () => {
     const res = await search.searchAll({
       query: "   ",
       type: "all",
-      student: null,
     })
     expect(res.ok).toBe(true)
     if (!res.ok) return
@@ -129,14 +110,16 @@ describe("Search module integration", () => {
     const res = await search.searchAll({
       query: fx.academic.courseCode,
       type: "all",
-      student: { id: fx.student.id, name: fx.student.name },
     })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.data.counts.courseMaterials).toBe(1)
-    expect(res.data.counts.questions).toBe(1)
-    expect(res.data.counts.courses).toBe(1)
-    expect(res.data.counts.all).toBe(3)
-    expect(res.data.questions[0]?.studentVote).toBe(1)
+    expect(res.data.counts).not.toBeNull()
+    expect(res.data.counts?.courseMaterials).toBe(1)
+    expect(res.data.counts?.questions).toBe(1)
+    expect(res.data.counts?.courses).toBe(1)
+    expect(res.data.counts?.all).toBe(3)
+    expect(res.data.matchMode).toBe("fts")
+    expect(res.data.pagination).toBeNull()
+    expect("studentVote" in res.data.questions[0]!).toBe(false)
   })
 })

@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@gibiverse/ui", "@gibiverse/shared"],
   experimental: {
     agentUpgrade: "security",
+    proxyTimeout: 120_000,
   },
   async rewrites() {
     return [

@@ -118,7 +118,6 @@ describe("Questions creation API integration", () => {
       body: string
       courseId: string
       userId: string
-      voteScore: number
       answerCount: number
     }
 
@@ -129,7 +128,7 @@ describe("Questions creation API integration", () => {
     )
     expect(payload.courseId).toBe(academic.courseId)
     expect(payload.userId).toBe(student.userId)
-    expect(payload.voteScore).toBe(0)
+    expect("voteScore" in payload).toBe(false)
     expect(payload.answerCount).toBe(0)
 
     const [row] = await db
@@ -169,6 +168,36 @@ describe("Questions creation API integration", () => {
     expect(res.status).toBe(400)
     const payload = (await res.json()) as { error: string }
     expect(payload.error).toMatch(/title/i)
+  })
+
+  it("POST /api/questions rejects Question body exceeding 20,000 characters at route boundary", async () => {
+    const scope = createTestScope("q_long_body")
+    const academic = await seedAcademicHierarchy({
+      scope,
+      courseName: "Question Course",
+      courseCodeTag: "QLB",
+    })
+    const student = await createAuthenticatedStudent({
+      scope,
+      label: "question",
+      name: "Question Student",
+    })
+
+    const res = await app.request("/api/questions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: student.cookie,
+      },
+      body: JSON.stringify({
+        title: "Valid Question Title",
+        body: "a".repeat(20_001),
+        courseId: academic.courseId,
+      }),
+    })
+    expect(res.status).toBe(400)
+    const payload = (await res.json()) as { error: string }
+    expect(payload.error).toMatch(/body/i)
   })
 
   it("POST /api/questions trims whitespace on title and body", async () => {
@@ -222,7 +251,7 @@ describe("Questions creation API integration", () => {
 
     const specialTitle = `How to escape ' OR '1'='1 and <img src=x onerror=alert(1)>?`
     const specialBody =
-      'Line 1: Σ(i=1..n) i = n(n+1)/2\nLine 2: `SELECT * FROM "question"` & <b>bold</b>'
+      'Line 1: $\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$\nLine 2: `SELECT * FROM "question"` & <b>bold</b>'
 
     const res = await app.request("/api/questions", {
       method: "POST",

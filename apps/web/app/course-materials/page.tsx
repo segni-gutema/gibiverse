@@ -4,38 +4,58 @@ import { UploadCourseMaterialButton } from "@/components/upload-course-material-
 import {
   getServerClient,
   readJsonArrayOrEmpty,
-  readJsonArrayStrict,
+  readKeysetPageStrict,
 } from "@/lib/server-api-client"
 import { CourseMaterialCatalogClient } from "./course-material-catalog-client"
-import type { CatalogCourseMaterial } from "./presentation"
-import type { Course, University } from "@gibiverse/shared/types"
+import {
+  parseCourseMaterialSearchParams,
+  type CatalogCourseMaterial,
+} from "./presentation"
+import type { KeysetPage, University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
-export default async function CourseMaterialsPage() {
+export default async function CourseMaterialsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+} = {}) {
+  const initialFilters = parseCourseMaterialSearchParams(
+    searchParams ? await searchParams : {}
+  )
+
   let universities: University[] = []
-  let courses: Course[] = []
-  let courseMaterials: CatalogCourseMaterial[] = []
+  let initialPage: KeysetPage<CatalogCourseMaterial> = {
+    items: [],
+    nextCursor: null,
+    hasMore: false,
+  }
   let materialsFailed: boolean
 
   try {
     const client = await getServerClient()
-    const [univRes, courseRes, materialsRes] = await Promise.all([
+    const [univRes, materialsRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
-      client.api["course-materials"].$get({ query: {} }).catch(() => null),
+      client.api["course-materials"]
+        .$get({
+          query: {
+            courseMaterialType: initialFilters.courseMaterialType || undefined,
+            universityId: initialFilters.universityId || undefined,
+            departmentId: initialFilters.departmentId || undefined,
+            courseId: initialFilters.courseId || undefined,
+            sort: initialFilters.sort,
+          },
+        })
+        .catch(() => null),
     ])
 
-    const [parsedUniversities, parsedCourses, parsedMaterials] =
-      await Promise.all([
-        readJsonArrayOrEmpty<University>(univRes),
-        readJsonArrayOrEmpty<Course>(courseRes),
-        readJsonArrayStrict<CatalogCourseMaterial>(materialsRes),
-      ])
+    const [parsedUniversities, parsedMaterials] = await Promise.all([
+      readJsonArrayOrEmpty<University>(univRes),
+      readKeysetPageStrict<CatalogCourseMaterial>(materialsRes),
+    ])
 
     universities = parsedUniversities
-    courses = parsedCourses
-    courseMaterials = parsedMaterials.data
+    initialPage = parsedMaterials.data
     materialsFailed = parsedMaterials.failed
   } catch {
     materialsFailed = true
@@ -58,10 +78,7 @@ export default async function CourseMaterialsPage() {
             </p>
           </div>
         </div>
-        <UploadCourseMaterialButton
-          universities={universities}
-          courses={courses}
-        />
+        <UploadCourseMaterialButton universities={universities} />
       </div>
 
       {materialsFailed ? (
@@ -74,8 +91,10 @@ export default async function CourseMaterialsPage() {
       ) : (
         <CourseMaterialCatalogClient
           universities={universities}
-          courses={courses}
-          initialCourseMaterials={courseMaterials}
+          initialCourseMaterials={initialPage.items}
+          initialNextCursor={initialPage.nextCursor}
+          initialHasMore={initialPage.hasMore}
+          initialFilters={initialFilters}
         />
       )}
     </div>

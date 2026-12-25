@@ -4,6 +4,7 @@ import {
   catalogEmptyState,
   formatAcademicPeriod,
   formatRelativeUploadDate,
+  parseCourseMaterialSearchParams,
   type CourseMaterialFilters,
 } from "../../app/course-materials/presentation.js"
 
@@ -52,12 +53,13 @@ test("catalogEmptyState prompts upload when catalog is empty without filters", (
   expect(state.description).toMatch(/upload/i)
 })
 
-test("buildCourseMaterialsQuery encodes active catalog filters", () => {
+test("buildCourseMaterialsQuery encodes active catalog filters and non-default sort", () => {
   expect(
     buildCourseMaterialsQuery({
       courseMaterialType: null,
       universityId: null,
       courseId: null,
+      sort: "newest",
     })
   ).toBe("/api/course-materials")
   expect(
@@ -65,8 +67,38 @@ test("buildCourseMaterialsQuery encodes active catalog filters", () => {
       courseMaterialType: "exam",
       universityId: "uni_1",
       courseId: "course_1",
+      sort: "oldest",
     })
   ).toBe(
-    "/api/course-materials?courseMaterialType=exam&universityId=uni_1&courseId=course_1"
+    "/api/course-materials?courseMaterialType=exam&universityId=uni_1&courseId=course_1&sort=oldest"
   )
+})
+
+test("parseCourseMaterialSearchParams initializes filters safely from URL params", () => {
+  expect(
+    parseCourseMaterialSearchParams({
+      courseMaterialType: "notes",
+      universityId: "uni_1",
+      courseId: "course_1",
+      sort: "oldest",
+    })
+  ).toEqual({
+    courseMaterialType: "notes",
+    universityId: "uni_1",
+    departmentId: null,
+    courseId: "course_1",
+    sort: "oldest",
+  })
+  expect(
+    parseCourseMaterialSearchParams({
+      courseMaterialType: "bad-type",
+      sort: "popular",
+    })
+  ).toEqual({
+    courseMaterialType: null,
+    universityId: null,
+    departmentId: null,
+    courseId: null,
+    sort: "newest",
+  })
 })

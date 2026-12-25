@@ -68,13 +68,17 @@ describe("Academic API integration", () => {
       `/api/courses?departmentId=${hierarchyA.departmentId}`
     )
     expect(deptRes.status).toBe(200)
-    const deptBody = (await deptRes.json()) as Array<{
-      id: string
-      name: string
-      code: string
-      universityId: string
-      departmentId: string
-    }>
+    const deptBody = (
+      (await deptRes.json()) as {
+        items: Array<{
+          id: string
+          name: string
+          code: string
+          universityId: string
+          departmentId: string
+        }>
+      }
+    ).items
     expect(
       deptBody.some(
         (c) => c.id === hierarchyA.courseId && c.code === hierarchyA.courseCode
@@ -89,13 +93,17 @@ describe("Academic API integration", () => {
       `/api/courses?universityId=${hierarchyA.universityId}`
     )
     expect(uniRes.status).toBe(200)
-    const uniBody = (await uniRes.json()) as Array<{
-      id: string
-      name: string
-      code: string
-      universityId: string
-      departmentId: string
-    }>
+    const uniBody = (
+      (await uniRes.json()) as {
+        items: Array<{
+          id: string
+          name: string
+          code: string
+          universityId: string
+          departmentId: string
+        }>
+      }
+    ).items
     expect(
       uniBody.some(
         (c) => c.id === hierarchyA.courseId && c.code === hierarchyA.courseCode

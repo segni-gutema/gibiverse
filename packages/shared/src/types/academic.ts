@@ -46,13 +46,9 @@ export type ScopedQuestion = {
   id: string
   title: string
   body: string
-  voteScore: number
   answerCount: number
   acceptedAnswerId: string | null
   createdAt: string | Date
 }
 
-export type CourseDetailsData = CourseSummary & {
-  materials: ScopedCourseMaterial[]
-  questions: ScopedQuestion[]
-}
+export type CourseDetailsData = CourseSummary

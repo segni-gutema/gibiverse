@@ -1,5 +1,5 @@
 import crypto from "node:crypto"
-import { SAMPLE_PNG_BUFFER, selectSeededCourse } from "../support/content.js"
+import { SAMPLE_PDF_BUFFER, selectSeededCourse } from "../support/content.js"
 import { expect, test } from "../support/fixtures.js"
 import { signInStudentViaUi } from "../support/student.js"
 
@@ -16,7 +16,7 @@ test.describe("Browser error and network failure journeys", () => {
     seedStudent,
   }) => {
     const uniqueId = crypto.randomUUID().slice(0, 8)
-    const fileName = `retry-material-${uniqueId}.png`
+    const fileName = `retry-material-${uniqueId}.pdf`
     const materialTitle = `E2E Retry Material ${uniqueId}`
 
     const student = await seedStudent()
@@ -26,14 +26,14 @@ test.describe("Browser error and network failure journeys", () => {
     const dialog = page.getByRole("dialog")
     await dialog.locator('input[type="file"]').setInputFiles({
       name: fileName,
-      mimeType: "image/png",
-      buffer: SAMPLE_PNG_BUFFER,
+      mimeType: "application/pdf",
+      buffer: SAMPLE_PDF_BUFFER,
     })
     await dialog.getByRole("button", { name: "Continue" }).click()
     await dialog.getByLabel("Title").fill(materialTitle)
     await selectSeededCourse(page)
 
-    const uploadRoute = "**/api/course-materials"
+    const uploadRoute = "**/api/course-materials/upload-intent"
     await page.route(uploadRoute, async (route) => {
       if (route.request().method() === "POST") {
         await route.abort("failed")
@@ -62,7 +62,7 @@ test.describe("Browser error and network failure journeys", () => {
     ).toBeVisible()
   })
 
-  test("Ask Question dialog displays server error alert and stays open when API returns 500", async ({
+  test("Dedicated Ask Question form displays server error alert and stays on page when API returns 500", async ({
     page,
     seedStudent,
   }) => {
@@ -71,12 +71,13 @@ test.describe("Browser error and network failure journeys", () => {
     await signInStudentViaUi(page, student)
     await page.goto("/questions/ask")
 
-    const dialog = page.getByRole("dialog")
+    const form = page.getByTestId("ask-question-form")
+    await expect(form).toBeVisible()
     await selectSeededCourse(page)
-    await dialog.getByLabel("Title").fill(`E2E Error Question ${uniqueId}`)
-    await dialog
-      .getByLabel("Question")
-      .fill("Should preserve dialog on API failure.")
+    await form.getByLabel("Title").fill(`E2E Error Question ${uniqueId}`)
+    await form
+      .getByLabel("Question body")
+      .fill("Should preserve the form on API failure.")
 
     await page.route("**/api/questions", async (route) => {
       if (route.request().method() === "POST") {
@@ -90,16 +91,14 @@ test.describe("Browser error and network failure journeys", () => {
       await route.continue()
     })
 
-    await dialog.getByRole("button", { name: "Post Question" }).click()
+    await form.getByRole("button", { name: "Post Question" }).click()
 
-    await expect(dialog.getByRole("alert")).toContainText(
-      "Database unavailable"
-    )
-    await expect(dialog).toBeVisible()
+    await expect(form.getByRole("alert")).toContainText("Database unavailable")
+    await expect(form).toBeVisible()
     await expect(page).toHaveURL(/\/questions\/ask/)
   })
 
-  test("Answer submission and Vote show error alerts when API fails", async ({
+  test("Answer submission shows error alert when API fails", async ({
     page,
     seedStudent,
   }) => {
@@ -110,7 +109,7 @@ test.describe("Browser error and network failure journeys", () => {
     const student = await seedStudent()
     await signInStudentViaUi(page, student)
 
-    // Create a real Question to test Answer and Vote failure handling on its detail page
+    // Create a real Question to test Answer failure handling on its detail page
     const createRes = await page.request.post("/api/questions", {
       data: {
         courseId: "course_cs201",
@@ -125,32 +124,6 @@ test.describe("Browser error and network failure journeys", () => {
     await expect(
       page.getByRole("heading", { name: questionTitle })
     ).toBeVisible()
-
-    // Abort Vote request -> reverts optimistic score back to 0 and shows role="alert"
-    let resolveVoteAborted: () => void = () => {}
-    const voteAbortedPromise = new Promise<void>((resolve) => {
-      resolveVoteAborted = resolve
-    })
-    await page.route("**/api/votes", async (route) => {
-      if (route.request().method() === "POST") {
-        await route.abort("failed")
-        resolveVoteAborted()
-        return
-      }
-      await route.continue()
-    })
-
-    const upvoteButton = page.getByTestId(`upvote-button-${createdQuestion.id}`)
-    const voteScore = page.getByTestId(`vote-score-${createdQuestion.id}`)
-
-    await expect(voteScore).toHaveText("0")
-    await upvoteButton.click()
-    await voteAbortedPromise
-    await expect(voteScore).toHaveText("0")
-    await expect(upvoteButton).toHaveAttribute("aria-pressed", "false")
-    await expect(
-      page.getByTestId("question-main-article").getByRole("alert")
-    ).toContainText("Failed to save vote. Please try again.")
 
     // Fail Answer submission with 500 -> shows role="alert" and keeps draft text
     await page.route("**/api/questions/*/answers", async (route) => {

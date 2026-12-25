@@ -3,17 +3,40 @@ import { CatalogErrorState } from "@/components/catalog-error-state"
 import {
   getServerClient,
   readJsonArrayOrEmpty,
-  readJsonArrayStrict,
+  readOffsetPageStrict,
 } from "@/lib/server-api-client"
 import { CourseDirectoryClient } from "./course-directory-client"
-import type { CourseSummary, Department, University } from "./presentation"
+import {
+  DEFAULT_COURSE_DIRECTORY_FILTERS,
+  COURSE_DIRECTORY_PAGE_SIZE,
+  parseCourseDirectorySearchParams,
+  type CourseSummary,
+  type Department,
+  type University,
+} from "./presentation"
+import type { OffsetPage } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
-export default async function CoursesPage() {
+export default async function CoursesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+} = {}) {
+  const initialFilters = parseCourseDirectorySearchParams(
+    searchParams ? await searchParams : {}
+  )
+
   let universities: University[] = []
   let departments: Department[] = []
-  let courses: CourseSummary[] = []
+  let initialPage: OffsetPage<CourseSummary> = {
+    items: [],
+    page: initialFilters.page,
+    pageSize: COURSE_DIRECTORY_PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+    hasMore: false,
+  }
   let coursesFailed: boolean
 
   try {
@@ -21,19 +44,30 @@ export default async function CoursesPage() {
     const [univRes, deptRes, courseRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
       client.api.departments.$get({ query: {} }).catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
+      client.api.courses
+        .$get({
+          query: {
+            q: initialFilters.q || undefined,
+            universityId: initialFilters.universityId || undefined,
+            departmentId: initialFilters.departmentId || undefined,
+            sort: initialFilters.sort,
+            page: String(initialFilters.page),
+            pageSize: String(COURSE_DIRECTORY_PAGE_SIZE),
+          },
+        })
+        .catch(() => null),
     ])
 
     const [parsedUniversities, parsedDepartments, parsedCourses] =
       await Promise.all([
         readJsonArrayOrEmpty<University>(univRes),
         readJsonArrayOrEmpty<Department>(deptRes),
-        readJsonArrayStrict<CourseSummary>(courseRes),
+        readOffsetPageStrict<CourseSummary>(courseRes),
       ])
 
     universities = parsedUniversities
     departments = parsedDepartments
-    courses = parsedCourses.data
+    initialPage = parsedCourses.data
     coursesFailed = parsedCourses.failed
   } catch {
     coursesFailed = true
@@ -67,7 +101,8 @@ export default async function CoursesPage() {
         <CourseDirectoryClient
           universities={universities}
           departments={departments}
-          courses={courses}
+          initialPage={initialPage}
+          initialFilters={initialFilters ?? DEFAULT_COURSE_DIRECTORY_FILTERS}
         />
       )}
     </div>

@@ -2,10 +2,11 @@ import Link from "next/link"
 import {
   ArrowRight,
   BookOpen,
+  Clock,
   GraduationCap,
+  ImageIcon,
   MessageSquareQuote,
   Sparkles,
-  TrendingUp,
 } from "lucide-react"
 import { Badge } from "@gibiverse/ui/components/badge"
 import { Button } from "@gibiverse/ui/components/button"
@@ -19,6 +20,7 @@ import {
 } from "./home-presentation"
 import { formatAcademicPeriod } from "@gibiverse/shared/utils"
 import { formatRelativeUploadDate } from "@/lib/formatters"
+import { stripMarkdown } from "@/lib/markdown"
 import {
   courseMaterialTypePillLabels,
   type CourseMaterialType,
@@ -192,8 +194,8 @@ export default async function HomePage() {
                   Course Q&amp;A
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Ask academic questions, get answers from classmates, vote on
-                  questions and answers, and discuss coursework.
+                  Ask academic questions, get answers from classmates, and
+                  discuss coursework.
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -204,7 +206,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Activity Feeds: Recent Course Materials & Active Questions */}
+        {/* Activity Feeds: Recent Course Materials & Recent Questions */}
         <section aria-labelledby="activity-feeds-heading" className="space-y-4">
           <h2 id="activity-feeds-heading" className="sr-only">
             Platform Activity Feeds
@@ -297,13 +299,13 @@ export default async function HomePage() {
               )}
             </div>
 
-            {/* Active Questions Feed — ordered by discussion activity */}
+            {/* Recent Questions Feed — ordered newest first */}
             <div className="flex flex-col space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="size-5 text-primary" />
+                  <Clock className="size-5 text-primary" />
                   <h3 className="text-lg font-bold text-foreground">
-                    Active Questions
+                    Recent Questions
                   </h3>
                 </div>
                 <Link
@@ -363,17 +365,23 @@ export default async function HomePage() {
                                 ? "1 answer"
                                 : `${q.answerCount} answers`}
                             </Badge>
-                            <Badge
-                              variant="outline"
-                              className="text-xs text-muted-foreground"
-                            >
-                              {q.voteScore >= 0
-                                ? `+${q.voteScore} votes`
-                                : `${q.voteScore} votes`}
-                            </Badge>
+                            {q.attachmentCount > 0 ? (
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                                aria-label={`${q.attachmentCount} ${
+                                  q.attachmentCount === 1 ? "image" : "images"
+                                }`}
+                              >
+                                <ImageIcon
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                <span>{q.attachmentCount}</span>
+                              </span>
+                            ) : null}
                           </div>
                           <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
-                            {q.title}
+                            {stripMarkdown(q.title)}
                           </p>
                         </div>
                         <div className="shrink-0 text-xs text-muted-foreground sm:text-right">

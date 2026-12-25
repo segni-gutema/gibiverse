@@ -1,0 +1,1 @@
+ALTER TABLE "course_material" ADD COLUMN "edited_at" timestamp;

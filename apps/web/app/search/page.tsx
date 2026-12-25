@@ -8,16 +8,18 @@ import {
 import {
   courseMaterialTypeSchema,
   searchSortSchema,
+  type Department,
+  type University,
 } from "@gibiverse/shared/types"
 import {
-  type SearchType,
-  type SearchResponse,
-  type SearchFilterParams,
   buildSearchPageUrl,
   emptySearchResponse,
+  parseSearchPage,
+  type SearchFilterParams,
+  type SearchResponse,
+  type SearchType,
 } from "./presentation"
 import { SearchClient } from "./search-client"
-import type { Department, University, Course } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
@@ -29,7 +31,9 @@ type SearchPageProps = {
     departmentId?: string
     courseId?: string
     courseMaterialType?: string
+    unanswered?: string
     sort?: string
+    page?: string
   }>
 }
 
@@ -48,6 +52,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     params.courseMaterialType?.trim()
   )
   const parsedSort = searchSortSchema.safeParse(params.sort?.trim())
+  const page = type === "all" ? 1 : parseSearchPage(params.page)
+  const unanswered =
+    type === "questions" && params.unanswered?.trim().toLowerCase() === "true"
 
   const initialFilters: SearchFilterParams = {
     universityId: type !== "all" ? params.universityId?.trim() || null : null,
@@ -61,24 +68,21 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       type === "course-materials" && parsedMaterialType.success
         ? parsedMaterialType.data
         : null,
-    sort:
-      (type === "questions" || type === "courses") && parsedSort.success
-        ? parsedSort.data
-        : null,
+    unanswered: type === "questions" ? unanswered : null,
+    sort: type !== "all" && parsedSort.success ? parsedSort.data : null,
+    page: type === "all" ? null : page,
   }
 
   let data: SearchResponse = emptySearchResponse(type)
   let universities: University[] = []
   let departments: Department[] = []
-  let courses: Course[] = []
   let searchFailed = false
 
   try {
     const client = await getServerClient()
-    const [univRes, deptRes, courseRes, searchRes] = await Promise.all([
+    const [univRes, deptRes, searchRes] = await Promise.all([
       client.api.universities.$get().catch(() => null),
       client.api.departments.$get({ query: {} }).catch(() => null),
-      client.api.courses.$get({ query: {} }).catch(() => null),
       query
         ? client.api.search
             .$get({
@@ -91,23 +95,22 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 courseMaterialType: parsedMaterialType.success
                   ? parsedMaterialType.data
                   : undefined,
+                unanswered: unanswered ? "true" : undefined,
                 sort: parsedSort.success ? parsedSort.data : undefined,
+                page: type === "all" ? undefined : String(page),
               },
             })
             .catch(() => null)
         : Promise.resolve(null),
     ])
 
-    const [parsedUniversities, parsedDepartments, parsedCourses] =
-      await Promise.all([
-        readJsonArrayOrEmpty<University>(univRes),
-        readJsonArrayOrEmpty<Department>(deptRes),
-        readJsonArrayOrEmpty<Course>(courseRes),
-      ])
+    const [parsedUniversities, parsedDepartments] = await Promise.all([
+      readJsonArrayOrEmpty<University>(univRes),
+      readJsonArrayOrEmpty<Department>(deptRes),
+    ])
 
     universities = parsedUniversities
     departments = parsedDepartments
-    courses = parsedCourses
 
     if (query) {
       const parsedSearch = await readJsonObjectStrict<SearchResponse>(searchRes)
@@ -154,7 +157,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           initialFilters={initialFilters}
           universities={universities}
           departments={departments}
-          courses={courses}
         />
       )}
     </div>

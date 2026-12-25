@@ -46,18 +46,33 @@ describe("courseQuerySchema", () => {
     const empty = courseQuerySchema.safeParse({})
     expect(empty.success).toBe(true)
     if (empty.success) {
-      expect(empty.data).toEqual({})
+      expect(empty.data).toEqual({
+        q: "",
+        universityId: undefined,
+        departmentId: undefined,
+        sort: undefined,
+        page: 1,
+        pageSize: undefined,
+      })
     }
 
     const valid = courseQuerySchema.safeParse({
+      q: "  CS201  ",
       universityId: " uni-1 ",
       departmentId: "",
+      sort: "materials-desc",
+      page: "2",
+      pageSize: "20",
     })
     expect(valid.success).toBe(true)
     if (valid.success) {
       expect(valid.data).toEqual({
+        q: "CS201",
         universityId: "uni-1",
         departmentId: undefined,
+        sort: "materials-desc",
+        page: 2,
+        pageSize: 20,
       })
     }
 
@@ -68,10 +83,28 @@ describe("courseQuerySchema", () => {
     expect(whitespaceOnly.success).toBe(true)
     if (whitespaceOnly.success) {
       expect(whitespaceOnly.data).toEqual({
+        q: "",
         universityId: undefined,
         departmentId: undefined,
+        sort: undefined,
+        page: 1,
+        pageSize: undefined,
       })
     }
+  })
+
+  it("accepts course sorts including relevance and bounds page/pageSize", () => {
+    for (const sort of ["relevance", "code-asc", "materials-desc", "qa-desc"]) {
+      expect(courseQuerySchema.safeParse({ sort }).success).toBe(true)
+    }
+    expect(courseQuerySchema.safeParse({ sort: "newest" }).success).toBe(false)
+    expect(courseQuerySchema.safeParse({ page: "0" }).success).toBe(false)
+    expect(courseQuerySchema.safeParse({ page: "101" }).success).toBe(false)
+    expect(courseQuerySchema.safeParse({ pageSize: "0" }).success).toBe(false)
+    expect(courseQuerySchema.safeParse({ pageSize: "51" }).success).toBe(false)
+    expect(courseQuerySchema.safeParse({ q: "x".repeat(201) }).success).toBe(
+      false
+    )
   })
 
   it("rejects non-string filter values", () => {

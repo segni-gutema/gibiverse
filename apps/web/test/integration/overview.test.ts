@@ -50,8 +50,8 @@ test("overview returns parsed JSON payload when response is ok", async () => {
         courseName: "Calculus I",
         studentId: "s-1",
         studentName: "Ada Lovelace",
-        voteScore: 4,
         answerCount: 2,
+        attachmentCount: 0,
       },
     ],
   }

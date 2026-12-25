@@ -59,6 +59,15 @@ const sampleCourses: Course[] = [
   },
 ]
 
+const sampleCoursesPage = {
+  items: sampleCourses,
+  page: 1,
+  pageSize: 18,
+  total: 1,
+  totalPages: 1,
+  hasMore: false,
+}
+
 function jsonResponse(body: unknown, init?: { status?: number }) {
   const status = init?.status ?? 200
   return {
@@ -82,9 +91,13 @@ beforeEach(() => {
   })
   mockUniversitiesGet.mockResolvedValue(jsonResponse(sampleUniversities))
   mockDepartmentsGet.mockResolvedValue(jsonResponse(sampleDepartments))
-  mockCoursesGet.mockResolvedValue(jsonResponse(sampleCourses))
-  mockCourseMaterialsGet.mockResolvedValue(jsonResponse([]))
-  mockQuestionsGet.mockResolvedValue(jsonResponse([]))
+  mockCoursesGet.mockResolvedValue(jsonResponse(sampleCoursesPage))
+  mockCourseMaterialsGet.mockResolvedValue(
+    jsonResponse({ items: [], nextCursor: null, hasMore: false })
+  )
+  mockQuestionsGet.mockResolvedValue(
+    jsonResponse({ items: [], nextCursor: null, hasMore: false })
+  )
   mockSearchGet.mockResolvedValue(
     jsonResponse({
       query: "algorithms",
@@ -128,8 +141,10 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     ).not.toBeInTheDocument()
   })
 
-  test("CourseMaterialsPage renders empty state when API returns []", async () => {
-    mockCourseMaterialsGet.mockResolvedValue(jsonResponse([]))
+  test("CourseMaterialsPage renders empty state when API returns empty keyset page", async () => {
+    mockCourseMaterialsGet.mockResolvedValue(
+      jsonResponse({ items: [], nextCursor: null, hasMore: false })
+    )
 
     render(await CourseMaterialsPage())
 
@@ -169,8 +184,10 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     ).not.toBeInTheDocument()
   })
 
-  test("QuestionsPage renders empty state when API returns []", async () => {
-    mockQuestionsGet.mockResolvedValue(jsonResponse([]))
+  test("QuestionsPage renders empty state when API returns empty keyset page", async () => {
+    mockQuestionsGet.mockResolvedValue(
+      jsonResponse({ items: [], nextCursor: null, hasMore: false })
+    )
 
     render(await QuestionsPage())
 
@@ -204,8 +221,17 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     expect(screen.queryByText(/no courses available/i)).not.toBeInTheDocument()
   })
 
-  test("CoursesPage renders empty state when API returns []", async () => {
-    mockCoursesGet.mockResolvedValue(jsonResponse([]))
+  test("CoursesPage renders empty state when API returns an empty offset page", async () => {
+    mockCoursesGet.mockResolvedValue(
+      jsonResponse({
+        items: [],
+        page: 1,
+        pageSize: 18,
+        total: 0,
+        totalPages: 1,
+        hasMore: false,
+      })
+    )
 
     render(await CoursesPage())
 
@@ -254,6 +280,52 @@ describe("SSR catalog pages distinguish API failures from empty catalogs", () =>
     const alert = screen.getByRole("alert")
     expect(alert).toHaveTextContent(/could not load search results/i)
     expect(screen.queryByTestId("search-empty-state")).not.toBeInTheDocument()
+  })
+
+  test("CourseMaterialsPage SSR-preloads only universities and the keyset materials page", async () => {
+    render(await CourseMaterialsPage())
+
+    expect(mockUniversitiesGet).toHaveBeenCalledTimes(1)
+    expect(mockCourseMaterialsGet).toHaveBeenCalledTimes(1)
+    expect(mockDepartmentsGet).not.toHaveBeenCalled()
+    expect(mockCoursesGet).not.toHaveBeenCalled()
+  })
+
+  test("QuestionsPage SSR-preloads only universities and the keyset questions page", async () => {
+    render(await QuestionsPage())
+
+    expect(mockUniversitiesGet).toHaveBeenCalledTimes(1)
+    expect(mockQuestionsGet).toHaveBeenCalledTimes(1)
+    expect(mockDepartmentsGet).not.toHaveBeenCalled()
+    expect(mockCoursesGet).not.toHaveBeenCalled()
+  })
+
+  test("CoursesPage SSR-preloads filter options and the bounded offset courses page", async () => {
+    render(await CoursesPage())
+
+    expect(mockUniversitiesGet).toHaveBeenCalledTimes(1)
+    expect(mockDepartmentsGet).toHaveBeenCalledTimes(1)
+    expect(mockCoursesGet).toHaveBeenCalledTimes(1)
+    expect(mockCoursesGet.mock.calls[0]?.[0]).toMatchObject({
+      query: {
+        page: "1",
+        pageSize: "18",
+        sort: "code-asc",
+      },
+    })
+  })
+
+  test("SearchPage SSR-preloads only universities and departments, never a full course list", async () => {
+    render(
+      await SearchPage({
+        searchParams: Promise.resolve({ q: "algorithms" }),
+      })
+    )
+
+    expect(mockUniversitiesGet).toHaveBeenCalledTimes(1)
+    expect(mockDepartmentsGet).toHaveBeenCalledTimes(1)
+    expect(mockCoursesGet).not.toHaveBeenCalled()
+    expect(mockSearchGet).toHaveBeenCalledTimes(1)
   })
 
   test("SearchPage renders empty state when query returns zero matches", async () => {

@@ -4,9 +4,8 @@ import {
   searchQuerySchema,
   type SearchType,
 } from "@gibiverse/shared/validation"
-import { statusFor, studentFromUser } from "../lib/result.js"
+import { statusFor } from "../lib/result.js"
 import { validationErrorHandler } from "../lib/validation.js"
-import { optionalAuth } from "../middleware/auth.js"
 import type { createSearch } from "../modules/search/index.js"
 
 export type { SearchType }
@@ -16,14 +15,12 @@ type SearchDeps = { search: ReturnType<typeof createSearch> }
 export function createSearchRoutes({ search }: SearchDeps) {
   return new Hono().get(
     "/",
-    optionalAuth,
     zValidator(
       "query",
       searchQuerySchema,
       validationErrorHandler("Invalid search query")
     ),
     async (c) => {
-      const user = c.get("user")
       const {
         q,
         type,
@@ -31,18 +28,23 @@ export function createSearchRoutes({ search }: SearchDeps) {
         departmentId,
         courseId,
         courseMaterialType,
+        unanswered,
         sort,
+        page,
+        pageSize,
       } = c.req.valid("query")
 
       const result = await search.searchAll({
         query: q,
         type,
-        student: studentFromUser(user),
         universityId,
         departmentId,
         courseId,
         courseMaterialType,
+        unanswered,
         sort,
+        page,
+        pageSize,
       })
 
       if (!result.ok) {

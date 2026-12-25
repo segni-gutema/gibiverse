@@ -1,0 +1,284 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bfa71841-3cfc-4d50-8e43-96aa161af376",
+  "prevIds": ["8e51ff31-1af0-418e-bc59-d4bc90a47288"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "qa_attachment"],
+      "writes": [
+        "s|tbl|public.qa_attachment",
+        "n|tbl|public.qa_attachment",
+        "e|tbl|public.qa_attachment",
+        "n|rel|public.qa_attachment",
+        "n|type|public.qa_attachment",
+        "n|rel|public.qa_attachment_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "qa_attachment"],
+      "writes": [
+        "s|fk|public.qa_attachment.qa_attachment_question_id_question_id_fkey",
+        "n|fk|public.qa_attachment.qa_attachment_question_id_question_id_fkey",
+        "e|fk|public.qa_attachment.qa_attachment_question_id_question_id_fkey",
+        "n|con|public.qa_attachment.qa_attachment_question_id_question_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.qa_attachment",
+        "n|sch|public",
+        "n|tbl|public.question",
+        "n|sch|public",
+        "n|col|public.qa_attachment.question_id",
+        "n|col|public.question.id",
+        "e|uniqueness|public.question.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "qa_attachment"],
+      "writes": [
+        "s|fk|public.qa_attachment.qa_attachment_answer_id_answer_id_fkey",
+        "n|fk|public.qa_attachment.qa_attachment_answer_id_answer_id_fkey",
+        "e|fk|public.qa_attachment.qa_attachment_answer_id_answer_id_fkey",
+        "n|con|public.qa_attachment.qa_attachment_answer_id_answer_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.qa_attachment",
+        "n|sch|public",
+        "n|tbl|public.answer",
+        "n|sch|public",
+        "n|col|public.qa_attachment.answer_id",
+        "n|col|public.answer.id",
+        "e|uniqueness|public.answer.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "qa_attachment",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "question_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "answer_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "file_path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "file_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "mime_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "file_size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "alt_text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "sort_order",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "qa_attachment_question_id_question_id_fkey",
+        "nameExplicit": false,
+        "columns": ["question_id"],
+        "schemaTo": "public",
+        "tableTo": "question",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "qa_attachment_answer_id_answer_id_fkey",
+        "nameExplicit": false,
+        "columns": ["answer_id"],
+        "schemaTo": "public",
+        "tableTo": "answer",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "qa_attachment_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "qa_attachment",
+        "name": "qa_attachment_single_target_check",
+        "value": "num_nonnulls(\"question_id\", \"answer_id\") = 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

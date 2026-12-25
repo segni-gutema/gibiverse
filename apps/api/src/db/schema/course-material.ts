@@ -9,9 +9,7 @@ export const courseMaterial = pgTable("course_material", {
   courseId: text("course_id")
     .notNull()
     .references(() => course.id),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   courseMaterialType: text("course_material_type").notNull(),
   academicPeriod: text("academic_period").notNull(),
   filePath: text("file_path").notNull(),
@@ -23,6 +21,7 @@ export const courseMaterial = pgTable("course_material", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const courseMaterialRelations = relations(courseMaterial, ({ one }) => ({

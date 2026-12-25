@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "32e17b0f-a1b7-462a-b96c-7c9aa7598b11",
+  "prevIds": ["bfa71841-3cfc-4d50-8e43-96aa161af376"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "answer", "edited_at"],
+      "writes": [
+        "s|col|public.answer.edited_at",
+        "n|col|public.answer.edited_at",
+        "e|col|public.answer.edited_at"
+      ],
+      "reads": ["n|tbl|public.answer", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question", "edited_at"],
+      "writes": [
+        "s|col|public.question.edited_at",
+        "n|col|public.question.edited_at",
+        "e|col|public.question.edited_at"
+      ],
+      "reads": ["n|tbl|public.question", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "answer",
+        "name": "edited_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question",
+        "name": "edited_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

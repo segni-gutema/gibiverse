@@ -1,11 +1,9 @@
 import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
 import { http, HttpResponse } from "msw"
-import { expect, test, vi } from "vitest"
+import { expect, test } from "vitest"
 import { CourseMaterialCard } from "../../components/course-material-card.js"
 import { QuestionCard } from "../../components/question-card.js"
 import { CourseCard } from "../../components/course-card.js"
-import { CourseFilterToolbar } from "../../components/course-filter-toolbar.js"
 import { setupMswServer } from "./msw-server.js"
 
 setupMswServer(
@@ -45,8 +43,6 @@ test("QuestionCard renders title, body, author, course code, answer count, and l
         universityName: "Addis Ababa University",
         course: { id: "c-1", code: "CS301", name: "Operating Systems" },
         answerCount: 3,
-        voteScore: 5,
-        userVote: null,
         createdAt: new Date().toISOString(),
       }}
       testId="question-card-q-1"
@@ -90,36 +86,88 @@ test("CourseCard renders code, name, university, department, and counters", () =
   expect(card).toHaveTextContent(/4/)
 })
 
-test("CourseFilterToolbar renders university, department, sort selects and reset button", async () => {
-  const user = userEvent.setup()
-  const onResetFilters = vi.fn()
-
+test("QuestionCard strips Markdown and math syntax into plain text previews", () => {
   render(
-    <CourseFilterToolbar
-      universities={[{ id: "u-1", name: "Addis Ababa University" }]}
-      availableDepartments={[
-        { id: "d-1", name: "Computer Science", universityId: "u-1" },
-      ]}
-      selectedUniversityId="u-1"
-      selectedDepartmentId="all"
-      sortBy="code-asc"
-      onUniversityChange={() => {}}
-      onDepartmentChange={() => {}}
-      onSortChange={() => {}}
-      hasActiveFilters={true}
-      onResetFilters={onResetFilters}
-      universityTestId="course-university-select"
-      departmentTestId="course-department-select"
-      sortTestId="course-sort-select"
-      resetTestId="course-reset-filters"
+    <QuestionCard
+      question={{
+        id: "q-3",
+        title: "Simplify **this** expression",
+        body: "Given **bold** text, `code`, and $\\frac{1}{2}$ plus $x^2$.",
+        studentName: "Kalkidan Tesfaye",
+        universityName: "Addis Ababa University",
+        course: { id: "c-1", code: "CS201", name: "Data Structures" },
+        answerCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-3"
     />
   )
 
-  expect(screen.getByTestId("course-university-select")).toBeInTheDocument()
-  expect(screen.getByTestId("course-department-select")).toBeInTheDocument()
-  expect(screen.getByTestId("course-sort-select")).toBeInTheDocument()
+  const card = screen.getByTestId("question-card-q-3")
+  expect(card).toHaveTextContent(/Given bold text, code, and/)
+  expect(card).toHaveTextContent(/x\^2/)
+  expect(card.textContent).not.toContain("**")
+  expect(card.textContent).not.toContain("\\frac")
+  expect(card.textContent).not.toContain("$")
+})
 
-  const resetBtn = screen.getByTestId("course-reset-filters")
-  await user.click(resetBtn)
-  expect(onResetFilters).toHaveBeenCalledTimes(1)
+test("QuestionCard falls back to studentName when authorName is absent", () => {
+  render(
+    <QuestionCard
+      question={{
+        id: "q-2",
+        title: "What is a closure?",
+        studentName: "Kalkidan Tesfaye",
+        universityName: "Addis Ababa University",
+        course: { id: "c-1", code: "CS201", name: "Data Structures" },
+        answerCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-2"
+    />
+  )
+
+  expect(screen.getByTestId("question-card-q-2")).toHaveTextContent(
+    /Kalkidan Tesfaye/
+  )
+})
+
+test("QuestionCard shows a lightweight Attachment count pill only when attachments exist", () => {
+  const { rerender } = render(
+    <QuestionCard
+      question={{
+        id: "q-attach-0",
+        title: "Question without images",
+        course: { id: "c-1", code: "CS301", name: "Operating Systems" },
+        answerCount: 0,
+        attachmentCount: 0,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-attach-0"
+    />
+  )
+
+  expect(
+    screen.queryByTestId("question-card-attachment-count-q-attach-0")
+  ).not.toBeInTheDocument()
+
+  rerender(
+    <QuestionCard
+      question={{
+        id: "q-attach-2",
+        title: "Question with images",
+        course: { id: "c-1", code: "CS301", name: "Operating Systems" },
+        answerCount: 1,
+        attachmentCount: 3,
+        createdAt: new Date().toISOString(),
+      }}
+      testId="question-card-q-attach-2"
+    />
+  )
+
+  const card = screen.getByTestId("question-card-q-attach-2")
+  const pill = screen.getByTestId("question-card-attachment-count-q-attach-2")
+  expect(pill).toHaveTextContent("3")
+  expect(pill.querySelector("svg")).not.toBeNull()
+  expect(card.querySelectorAll("img")).toHaveLength(0)
 })

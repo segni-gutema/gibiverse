@@ -1,119 +1,92 @@
-export type MarkdownNode =
-  | { type: "heading"; level: number; text: string }
-  | { type: "paragraph"; text: string }
-  | { type: "code_block"; language: string; code: string }
-  | { type: "blockquote"; text: string }
-  | { type: "list"; ordered: boolean; items: string[] }
+function latexToPlain(expression: string): string {
+  let text = expression.trim()
 
-export function parseMarkdownToNodes(markdown: string): MarkdownNode[] {
-  const lines = (markdown || "").split(/\r?\n/)
-  const nodes: MarkdownNode[] = []
-  let i = 0
-
-  while (i < lines.length) {
-    const rawLine = lines[i]!
-    const trimmed = rawLine.trim()
-
-    if (!trimmed) {
-      i++
-      continue
-    }
-
-    // Fenced Code Block
-    if (trimmed.startsWith("```")) {
-      const language = trimmed.slice(3).trim()
-      const codeLines: string[] = []
-      i++
-      while (i < lines.length && !lines[i]!.trim().startsWith("```")) {
-        codeLines.push(lines[i]!)
-        i++
-      }
-      if (i < lines.length && lines[i]!.trim().startsWith("```")) {
-        i++
-      }
-      nodes.push({
-        type: "code_block",
-        language,
-        code: codeLines.join("\n"),
-      })
-      continue
-    }
-
-    // Heading (# ... ######)
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/)
-    if (headingMatch) {
-      nodes.push({
-        type: "heading",
-        level: headingMatch[1]!.length,
-        text: headingMatch[2]!.trim(),
-      })
-      i++
-      continue
-    }
-
-    // Blockquote (> ...)
-    if (trimmed.startsWith(">")) {
-      const quoteLines: string[] = [trimmed.replace(/^>\s?/, "")]
-      i++
-      while (i < lines.length && lines[i]!.trim().startsWith(">")) {
-        quoteLines.push(lines[i]!.trim().replace(/^>\s?/, ""))
-        i++
-      }
-      nodes.push({
-        type: "blockquote",
-        text: quoteLines.join(" "),
-      })
-      continue
-    }
-
-    // Lists (unordered - / * or ordered 1. )
-    const isUnordered = /^[-*]\s+(.*)$/.test(trimmed)
-    const isOrdered = /^\d+\.\s+(.*)$/.test(trimmed)
-    if (isUnordered || isOrdered) {
-      const items: string[] = []
-      const ordered = isOrdered
-      while (i < lines.length) {
-        const itemLine = lines[i]!.trim()
-        const match = ordered
-          ? itemLine.match(/^\d+\.\s+(.*)$/)
-          : itemLine.match(/^[-*]\s+(.*)$/)
-        if (!match) break
-        items.push(match[1]!.trim())
-        i++
-      }
-      nodes.push({
-        type: "list",
-        ordered,
-        items,
-      })
-      continue
-    }
-
-    // Paragraph (accumulate until blank line or special block)
-    const paragraphLines: string[] = [trimmed]
-    i++
-    while (i < lines.length) {
-      const nextLine = lines[i]!
-      const nextTrimmed = nextLine.trim()
-      if (
-        !nextTrimmed ||
-        nextTrimmed.startsWith("```") ||
-        /^#{1,6}\s+/.test(nextTrimmed) ||
-        nextTrimmed.startsWith(">") ||
-        /^[-*]\s+/.test(nextTrimmed) ||
-        /^\d+\.\s+/.test(nextTrimmed)
-      ) {
-        break
-      }
-      paragraphLines.push(nextTrimmed)
-      i++
-    }
-
-    nodes.push({
-      type: "paragraph",
-      text: paragraphLines.join(" "),
-    })
+  // Unwrap common LaTeX wrappers until nested fractions/roots simplify.
+  let previous = ""
+  while (previous !== text) {
+    previous = text
+    text = text
+      .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+      .replace(/\\sqrt\{([^{}]*)\}/g, "sqrt($1)")
+      .replace(/\\text\{([^{}]*)\}/g, "$1")
   }
 
-  return nodes
+  return text
+    .replace(/\\(?:left|right|displaystyle|textstyle|quad|qquad)/g, " ")
+    .replace(/\\[,;:!]/g, " ")
+    .replace(/\\([a-zA-Z]+)/g, "$1")
+    .replace(/[{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/**
+ * Strips Markdown and LaTeX math syntax into readable plain text for cards
+ * and search snippets. Plain prose passes through unchanged.
+ */
+export function stripMarkdown(input: string | null | undefined): string {
+  if (!input) return ""
+
+  let text = input.replace(/\r\n?/g, "\n")
+
+  // Protect escaped punctuation (including `\$`) from later stripping.
+  const escaped: string[] = []
+  text = text.replace(
+    /\\([\\`*_{}[\]()#+\-.!|$~>])/g,
+    (_match, char: string) => {
+      const token = `\uE000${escaped.length}\uE001`
+      escaped.push(char)
+      return token
+    }
+  )
+
+  // Fenced code blocks: keep the code text without fence syntax.
+  text = text.replace(/```[^\n]*\n([\s\S]*?)```/g, "$1")
+  text = text.replace(/~~~[^\n]*\n([\s\S]*?)~~~/g, "$1")
+
+  // Display math ($$...$$) and inline math ($...$).
+  text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_match, expression: string) => {
+    return ` ${latexToPlain(expression)} `
+  })
+  text = text.replace(/\$([^$\n]+?)\$/g, (_match, expression: string) => {
+    return ` ${latexToPlain(expression)} `
+  })
+
+  // Images, links, and reference-style links.
+  text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+  text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+  text = text.replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1")
+
+  // Block-level markers.
+  text = text.replace(/^\s{0,3}#{1,6}\s+/gm, "")
+  text = text.replace(/^\s{0,3}>\s?/gm, "")
+  text = text.replace(/^\s*[-*+]\s+\[[ xX]\]\s+/gm, "")
+  text = text.replace(/^\s*[-*+]\s+/gm, "")
+  text = text.replace(/^\s*\d+[.)]\s+/gm, "")
+  text = text.replace(/^\s*(?:[-*_]\s*){3,}$/gm, " ")
+
+  // GFM tables: drop separator rows, turn cell pipes into spaces.
+  text = text.replace(
+    /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/gm,
+    " "
+  )
+  text = text.replace(/\|/g, " ")
+
+  // Inline formatting.
+  text = text.replace(/`+([^`]*)`+/g, "$1")
+  text = text.replace(/~~([^~]+)~~/g, "$1")
+  text = text.replace(/\*\*([^*]+)\*\*/g, "$1")
+  text = text.replace(/__([^_]+)__/g, "$1")
+  text = text.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1$2")
+  text = text.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, "$1$2")
+
+  // Restore escaped punctuation.
+  text = text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => {
+    return escaped[Number(index)] ?? ""
+  })
+
+  return text
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, " ")
+    .trim()
 }

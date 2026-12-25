@@ -50,4 +50,22 @@ test.describe("Route guards", () => {
     await page.goto("/sign-up")
     await expect(page).toHaveURL((url) => url.pathname === "/")
   })
+
+  test("/forgot-password and /reset-password stay public for unauthenticated and authenticated Students", async ({
+    page,
+    seedStudent,
+  }) => {
+    await page.goto("/forgot-password")
+    await expect(page).toHaveURL(/\/forgot-password/)
+    await page.goto("/reset-password?error=INVALID_TOKEN")
+    await expect(page).toHaveURL(/\/reset-password\?error=INVALID_TOKEN/)
+
+    const student = await seedStudent()
+    await signInStudentViaUi(page, student)
+
+    await page.goto("/forgot-password")
+    await expect(page).toHaveURL(/\/forgot-password/)
+    await page.goto("/reset-password?error=INVALID_TOKEN")
+    await expect(page).toHaveURL(/\/reset-password\?error=INVALID_TOKEN/)
+  })
 })

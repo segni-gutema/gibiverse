@@ -3,7 +3,13 @@ import {
   searchTypeSchema,
   searchQuerySchema,
 } from "../../src/validation/search.js"
-import { SEARCH_TYPES } from "../../src/types/search.js"
+import {
+  SEARCH_TYPES,
+  SEARCH_SORT_OPTIONS,
+  SEARCH_QUERY_MAX_LENGTH,
+  OFFSET_MAX_PAGE,
+  MAX_PAGE_SIZE,
+} from "../../src/types/search.js"
 
 describe("SEARCH_TYPES and searchTypeSchema", () => {
   it("contains expected domain search categories", () => {
@@ -40,6 +46,7 @@ describe("searchQuerySchema", () => {
       expect(defaultParsed.data).toEqual({
         q: "",
         type: "all",
+        page: 1,
       })
     }
 
@@ -52,6 +59,7 @@ describe("searchQuerySchema", () => {
       expect(whitespaceParsed.data).toEqual({
         q: "",
         type: "all",
+        page: 1,
       })
     }
   })
@@ -66,6 +74,7 @@ describe("searchQuerySchema", () => {
       expect(validParsed.data).toEqual({
         q: "quantum",
         type: "course-materials",
+        page: 1,
       })
     }
 
@@ -78,19 +87,46 @@ describe("searchQuerySchema", () => {
       expect(trimmedSpecial.data).toEqual({
         q: "C++ & Data Structures (CS-201) #exam?",
         type: "questions",
+        page: 1,
       })
     }
   })
 
-  it("accepts valid tab filters and rejects invalid enum filters", () => {
+  it("accepts valid tab filters, kebab-case sorts, and rejects invalid enum filters", () => {
+    expect(SEARCH_SORT_OPTIONS).toEqual([
+      "relevance",
+      "newest",
+      "oldest",
+      "code-asc",
+      "materials-desc",
+      "qa-desc",
+    ])
+
     const courseFilterParsed = searchQuerySchema.safeParse({
       q: "cs",
       type: "courses",
       universityId: "u1",
       departmentId: "d1",
       sort: "qa-desc",
+      page: "2",
+      pageSize: "20",
     })
     expect(courseFilterParsed.success).toBe(true)
+    if (courseFilterParsed.success) {
+      expect(courseFilterParsed.data.page).toBe(2)
+      expect(courseFilterParsed.data.pageSize).toBe(20)
+    }
+
+    const unansweredParsed = searchQuerySchema.safeParse({
+      q: "cs",
+      type: "questions",
+      unanswered: "true",
+      sort: "relevance",
+    })
+    expect(unansweredParsed.success).toBe(true)
+    if (unansweredParsed.success) {
+      expect(unansweredParsed.data.unanswered).toBe(true)
+    }
 
     expect(
       searchQuerySchema.safeParse({ q: "test", type: "invalid" }).success
@@ -98,6 +134,40 @@ describe("searchQuerySchema", () => {
     expect(
       searchQuerySchema.safeParse({ q: "cs", type: "courses", sort: "bogus" })
         .success
+    ).toBe(false)
+    expect(
+      searchQuerySchema.safeParse({
+        q: "cs",
+        type: "questions",
+        sort: "unanswered",
+      }).success
+    ).toBe(false)
+  })
+
+  it("enforces query length cap and bounded offset pagination limits", () => {
+    expect(
+      searchQuerySchema.safeParse({ q: "a".repeat(SEARCH_QUERY_MAX_LENGTH) })
+        .success
+    ).toBe(true)
+    expect(
+      searchQuerySchema.safeParse({
+        q: "a".repeat(SEARCH_QUERY_MAX_LENGTH + 1),
+      }).success
+    ).toBe(false)
+
+    expect(searchQuerySchema.safeParse({ page: OFFSET_MAX_PAGE }).success).toBe(
+      true
+    )
+    expect(
+      searchQuerySchema.safeParse({ page: OFFSET_MAX_PAGE + 1 }).success
+    ).toBe(false)
+    expect(searchQuerySchema.safeParse({ page: 0 }).success).toBe(false)
+
+    expect(
+      searchQuerySchema.safeParse({ pageSize: MAX_PAGE_SIZE }).success
+    ).toBe(true)
+    expect(
+      searchQuerySchema.safeParse({ pageSize: MAX_PAGE_SIZE + 1 }).success
     ).toBe(false)
   })
 })

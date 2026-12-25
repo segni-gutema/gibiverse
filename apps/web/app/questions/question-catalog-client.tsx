@@ -1,20 +1,24 @@
 "use client"
 
 import * as React from "react"
+import { RotateCcw } from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
+import { Toggle } from "@gibiverse/ui/components/toggle"
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@gibiverse/ui/components/toggle-group"
-import { CourseFilterDropdown } from "@/components/course-filter-dropdown"
 import { QuestionCard } from "@/components/question-card"
-import { useFilteredCatalog } from "@/hooks/use-filtered-catalog"
+import { UniversityCombobox } from "@/components/university-combobox"
+import { CourseCombobox } from "@/components/course-combobox"
+import { useKeysetCatalog } from "@/hooks/use-keyset-catalog"
 import { client } from "@gibiverse/api-client"
-import type { Course, University } from "@gibiverse/shared/types"
+import type { University } from "@gibiverse/shared/types"
 import { ACTIVE_TOGGLE_CLASSES } from "@/lib/toggle-styles"
 import {
-  hasActiveQuestionFilters,
+  isDefaultQuestionFilters,
   questionCatalogEmptyState,
+  questionFiltersToSearchParams,
   type CatalogQuestion,
   type QuestionCatalogFilters,
   type QuestionSort,
@@ -22,48 +26,81 @@ import {
 
 const SORT_OPTIONS: { value: QuestionSort; label: string }[] = [
   { value: "newest", label: "Newest" },
-  { value: "most_voted", label: "Most Voted" },
-  { value: "unanswered", label: "Unanswered" },
+  { value: "oldest", label: "Oldest" },
 ]
+
+const DEFAULT_FILTERS: QuestionCatalogFilters = {
+  universityId: null,
+  departmentId: null,
+  courseId: null,
+  sort: "newest",
+  unanswered: false,
+}
 
 export function QuestionCatalogClient({
   universities,
-  courses,
   initialQuestions,
+  initialNextCursor = null,
+  initialHasMore = false,
+  initialFilters = DEFAULT_FILTERS,
 }: {
   universities: University[]
-  courses: Course[]
   initialQuestions: CatalogQuestion[]
+  initialNextCursor?: string | null
+  initialHasMore?: boolean
+  initialFilters?: QuestionCatalogFilters
 }) {
   const {
-    data: questions,
+    items: questions,
+    hasMore,
     isLoading,
+    isLoadingMore,
     error,
+    loadMoreError,
     filters,
     setFilters,
-    hasActiveFilters,
-  } = useFilteredCatalog<CatalogQuestion, QuestionCatalogFilters>({
-    initialData: initialQuestions,
-    initialFilters: {
-      courseId: null,
-      universityId: null,
-      sort: "newest",
+    resetFilters,
+    loadMore,
+  } = useKeysetCatalog<CatalogQuestion, QuestionCatalogFilters>({
+    initialPage: {
+      items: initialQuestions,
+      nextCursor: initialNextCursor,
+      hasMore: initialHasMore,
     },
-    isDefaultFilter: (f) => !hasActiveQuestionFilters(f),
-    fetcher: async (nextFilters, signal) => {
+    initialFilters: {
+      ...DEFAULT_FILTERS,
+      ...initialFilters,
+    },
+    defaultFilters: DEFAULT_FILTERS,
+    isDefaultFilter: isDefaultQuestionFilters,
+    toUrlSearchParams: questionFiltersToSearchParams,
+    fetcher: async (nextFilters, cursor, signal) => {
       const res = await client.api.questions.$get(
         {
           query: {
-            courseId: nextFilters.courseId || undefined,
+            universityId: nextFilters.universityId || undefined,
             departmentId: nextFilters.departmentId || undefined,
+            courseId: nextFilters.courseId || undefined,
             sort: nextFilters.sort,
+            unanswered: nextFilters.unanswered ? "true" : undefined,
+            cursor: cursor || undefined,
           },
         },
         { init: { signal } }
       )
-      if (!res.ok)
+      if (!res.ok) {
         throw new Error("Could not load questions. Please try again.")
-      return res.json()
+      }
+      const data = await res.json()
+      if (
+        !data ||
+        typeof data !== "object" ||
+        !Array.isArray(data.items) ||
+        typeof data.hasMore !== "boolean"
+      ) {
+        throw new Error("Could not load questions. Please try again.")
+      }
+      return data
     },
   })
 
@@ -73,9 +110,10 @@ export function QuestionCatalogClient({
     <div className="flex flex-col gap-6">
       <section
         className="flex flex-col gap-3"
-        aria-labelledby="filters-heading"
+        role="search"
+        aria-label="Filter questions"
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             variant="outline"
             size="sm"
@@ -105,16 +143,53 @@ export function QuestionCatalogClient({
             ))}
           </ToggleGroup>
 
-          <CourseFilterDropdown
+          <Toggle
+            variant="outline"
+            size="sm"
+            pressed={Boolean(filters.unanswered)}
+            onPressedChange={(pressed) =>
+              setFilters((prev) => ({ ...prev, unanswered: pressed }))
+            }
+            aria-label="Unanswered"
+            data-testid="question-unanswered-toggle"
+            className={ACTIVE_TOGGLE_CLASSES}
+          >
+            Unanswered
+          </Toggle>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={resetFilters}
+            data-testid="reset-filters-button"
+          >
+            <RotateCcw data-icon="inline-start" />
+            Reset
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2.5 rounded-lg border border-border bg-muted/30 p-2.5">
+          <UniversityCombobox
             universities={universities}
-            courses={courses}
-            selectedUniversityId={filters.universityId}
-            selectedCourseId={filters.courseId}
-            onFilterChange={({ universityId, courseId }) =>
+            value={filters.universityId}
+            onChange={(nextUniversityId) =>
               setFilters((prev) => ({
                 ...prev,
-                universityId,
-                courseId,
+                universityId: nextUniversityId,
+                departmentId: null,
+                courseId: null,
+              }))
+            }
+          />
+          <CourseCombobox
+            universityId={filters.universityId}
+            departmentId={filters.departmentId}
+            value={filters.courseId}
+            onChange={(nextCourseId) =>
+              setFilters((prev) => ({
+                ...prev,
+                courseId: nextCourseId,
               }))
             }
           />
@@ -124,7 +199,7 @@ export function QuestionCatalogClient({
       <section
         className="flex flex-col gap-4"
         aria-labelledby="catalog-heading"
-        aria-busy={isLoading}
+        aria-busy={isLoading || isLoadingMore}
       >
         <div className="flex items-center justify-between gap-3">
           {isLoading ? (
@@ -138,7 +213,7 @@ export function QuestionCatalogClient({
           </p>
         ) : null}
 
-        {questions.length === 0 ? (
+        {questions.length === 0 && !isLoading ? (
           <div
             className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border px-6 py-10"
             data-testid="questions-empty-state"
@@ -149,44 +224,56 @@ export function QuestionCatalogClient({
             <p className="max-w-md text-sm text-muted-foreground">
               {emptyState.description}
             </p>
-            {hasActiveFilters ? (
+            {!isDefaultQuestionFilters(filters) ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    courseId: null,
-                    universityId: null,
-                    departmentId: null,
-                  }))
-                }
+                onClick={resetFilters}
               >
                 Clear filters
               </Button>
             ) : null}
           </div>
-        ) : (
-          <ul
-            className="flex max-w-4xl flex-col gap-4"
-            data-testid="questions-grid"
-          >
-            {questions.map((question) => {
-              const course = courses?.find((c) => c.id === question.courseId)
-              const universityName = course
-                ? universities?.find((u) => u.id === course.universityId)?.name
-                : null
-              return (
+        ) : questions.length === 0 ? null : (
+          <>
+            <ul
+              className="flex max-w-4xl flex-col gap-4"
+              data-testid="questions-grid"
+            >
+              {questions.map((question) => (
                 <li key={question.id}>
                   <QuestionCard
-                    question={question}
-                    universityName={universityName}
+                    question={{
+                      ...question,
+                      authorName: question.studentName,
+                    }}
                   />
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+
+            {loadMoreError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {loadMoreError}
+              </p>
+            ) : null}
+
+            {hasMore ? (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={loadMore}
+                  disabled={isLoadingMore || isLoading}
+                  data-testid="questions-load-more"
+                >
+                  {isLoadingMore ? "Loading…" : "Load more"}
+                </Button>
+              </div>
+            ) : null}
+          </>
         )}
       </section>
     </div>

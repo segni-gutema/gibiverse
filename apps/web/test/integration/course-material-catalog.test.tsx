@@ -9,22 +9,6 @@ test("CourseMaterialCatalogClient renders each item's own universityName across 
         { id: "u-aau", name: "Addis Ababa University" },
         { id: "u-astu", name: "Adama Science and Technology University" },
       ]}
-      courses={[
-        {
-          id: "c-1",
-          code: "CS201",
-          name: "Data Structures",
-          universityId: "u-aau",
-          departmentId: "d-cs",
-        },
-        {
-          id: "c-2",
-          code: "SE301",
-          name: "Software Architecture",
-          universityId: "u-astu",
-          departmentId: "d-se",
-        },
-      ]}
       initialCourseMaterials={[
         {
           id: "cm-aau",

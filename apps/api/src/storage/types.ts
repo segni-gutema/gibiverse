@@ -1,30 +1,40 @@
-export type StoragePutOptions = {
+export type StorageUploadUrlOptions = {
+  contentType: string
+  contentLength: number
+  expiresIn?: number
+  contentDisposition?: string
+}
+
+export type StorageHeadResult = {
+  size: number
   contentType?: string
 }
 
-export type StorageGetResult = {
-  stream: ReadableStream<Uint8Array>
-  contentType: string
-  size: number
-}
-
-export type StorageUrlOptions = {
+export type StorageDownloadUrlOptions = {
   expiresIn?: number
   disposition?: "inline" | "attachment"
+  fileName?: string
+}
+
+export type StorageCopyOptions = {
+  contentType?: string
+  contentDisposition?: string
 }
 
 export interface StorageProvider {
-  put(
-    key: string,
-    data: Buffer | ReadableStream<Uint8Array>,
-    opts?: StoragePutOptions
-  ): Promise<{ key: string; size: number }>
+  getUploadUrl(key: string, opts: StorageUploadUrlOptions): Promise<string>
 
-  get(key: string): Promise<StorageGetResult | null>
+  head(key: string): Promise<StorageHeadResult | null>
+
+  getDownloadUrl(key: string, opts?: StorageDownloadUrlOptions): Promise<string>
+
+  copy(
+    sourceKey: string,
+    destinationKey: string,
+    opts?: StorageCopyOptions
+  ): Promise<void>
 
   delete(key: string): Promise<void>
 
-  exists(key: string): Promise<boolean>
-
-  getUrl(key: string, opts?: StorageUrlOptions): Promise<string>
+  readRange(key: string, start: number, end: number): Promise<Buffer>
 }

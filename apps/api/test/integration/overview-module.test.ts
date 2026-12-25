@@ -58,8 +58,8 @@ describe("Overview module integration", () => {
       userId: student.id,
       title: `Overview Question ${scope.suffix}`,
       body: "How does overview stats work?",
-      voteScore: 1000,
       answerCount: 100,
+      createdAt: new Date(Date.now() + 60_000),
     })
 
     const res = await overview.getStats()

@@ -16,22 +16,20 @@ export const question = pgTable("question", {
   courseId: text("course_id")
     .notNull()
     .references(() => course.id),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   acceptedAnswerId: text("accepted_answer_id").references(
     (): AnyPgColumn => answer.id,
     {
       onDelete: "set null",
     }
   ),
-  voteScore: integer("vote_score").default(0).notNull(),
   answerCount: integer("answer_count").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const answer = pgTable("answer", {
@@ -40,15 +38,13 @@ export const answer = pgTable("answer", {
   questionId: text("question_id")
     .notNull()
     .references(() => question.id, { onDelete: "cascade" }),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id),
-  voteScore: integer("vote_score").default(0).notNull(),
+  userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+  editedAt: timestamp("edited_at"),
 })
 
 export const questionRelations = relations(question, ({ one, many }) => ({

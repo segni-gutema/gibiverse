@@ -1,8 +1,12 @@
 import { render } from "@testing-library/react"
 import { http, HttpResponse } from "msw"
-import { expect, test } from "vitest"
+import { expect, test, vi } from "vitest"
 import CourseMaterialDetailPage from "../../app/course-materials/[id]/page.js"
 import { setupMswServer } from "./msw-server.js"
+
+vi.mock("@/lib/auth-client", () => ({
+  useSession: () => ({ data: null, isPending: false }),
+}))
 
 const server = setupMswServer()
 
@@ -20,6 +24,7 @@ test("CourseMaterialDetailPage renders universityName and departmentName from a 
         mimeType: "application/pdf",
         fileSize: 2048,
         createdAt: "2026-11-11T12:00:00.000Z",
+        editedAt: null,
         courseId: "c-2",
         courseCode: "SE301",
         courseName: "Software Architecture",
@@ -44,4 +49,5 @@ test("CourseMaterialDetailPage renders universityName and departmentName from a 
   expect(container).toHaveTextContent(/Software Engineering/)
   expect(container).not.toHaveTextContent(/Gibiverse University/)
   expect(container).not.toHaveTextContent(/Computer Science/)
+  expect(container).not.toHaveTextContent(/Edited/)
 })

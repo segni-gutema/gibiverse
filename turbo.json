@@ -6,7 +6,22 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "env": [
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
+      ]
     },
     "lint": {},
     "test:unit": {},
@@ -17,7 +32,20 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -25,14 +53,55 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ]
     },
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "env": ["STORAGE_LOCAL_PATH"],
-      "passThroughEnv": ["STORAGE_LOCAL_PATH"]
+      "env": [
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
+      ],
+      "passThroughEnv": [
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
+      ]
     },
     "test:coverage": {
       "env": [
@@ -41,7 +110,20 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -49,7 +131,20 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ],
       "outputs": ["coverage/**"]
     },
@@ -61,7 +156,20 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -69,7 +177,20 @@
         "BETTER_AUTH_URL",
         "BETTER_AUTH_TRUSTED_ORIGINS",
         "GOOGLE_CLIENT_ID",
-        "GOOGLE_CLIENT_SECRET"
+        "GOOGLE_CLIENT_SECRET",
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
       ]
     },
     "format": {
@@ -83,7 +204,22 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "env": [
+        "EMAIL_PROVIDER",
+        "EMAIL_FROM",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "STORAGE_PROVIDER",
+        "STORAGE_LOCAL_PATH",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY"
+      ]
     }
   }
 }

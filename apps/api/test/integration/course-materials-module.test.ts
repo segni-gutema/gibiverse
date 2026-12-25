@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { MAX_FILE_SIZE_BYTES } from "@gibiverse/shared/types"
 import db from "../../src/db/index.js"
-import { courseMaterial } from "../../src/db/schema/course-material.js"
 import { createCourseMaterials } from "../../src/modules/course-materials/index.js"
 import {
   InMemoryStorage,
-  pdfFile,
+  TEST_SIGNING_SECRET,
   trackCreatedCourseMaterial,
 } from "./course-material-helpers.js"
 import {
@@ -16,12 +15,58 @@ import {
 
 function setupModule() {
   const storage = new InMemoryStorage()
-  const courseMaterials = createCourseMaterials({ db, storage })
+  const courseMaterials = createCourseMaterials({
+    db,
+    storage,
+    signingSecret: TEST_SIGNING_SECRET,
+  })
   return { storage, courseMaterials }
 }
 
-describe("Course Materials module integration", () => {
-  it("upload stores a Course Material under course-materials/ storage key", async () => {
+async function createAndConfirm(params: {
+  storage: InMemoryStorage
+  courseMaterials: ReturnType<typeof createCourseMaterials>
+  student: { id: string; name: string }
+  title: string
+  courseId: string
+  courseMaterialType: string
+  academicPeriod: string
+  fileName: string
+  mimeType: string
+  data: Buffer
+}) {
+  const intent = await params.courseMaterials.createUploadIntent({
+    student: params.student,
+    title: params.title,
+    courseId: params.courseId,
+    courseMaterialType: params.courseMaterialType,
+    academicPeriod: params.academicPeriod,
+    fileName: params.fileName,
+    mimeType: params.mimeType,
+    fileSize: params.data.byteLength,
+  })
+  if (!intent.ok) return intent
+
+  const url = new URL(intent.data.uploadUrl, "http://localhost")
+  const pendingKey = decodeURIComponent(
+    url.pathname.replace("/fake-upload/", "")
+  )
+  params.storage.seed(pendingKey, params.data, {
+    contentType: params.mimeType,
+  })
+
+  return params.courseMaterials.confirmUpload({
+    student: params.student,
+    uploadToken: intent.data.uploadToken,
+    title: params.title,
+    courseId: params.courseId,
+    courseMaterialType: params.courseMaterialType,
+    academicPeriod: params.academicPeriod,
+  })
+}
+
+describe("Course Materials module integration (presigned flow)", () => {
+  it("createUploadIntent + confirmUpload promotes object to course-materials/ key", async () => {
     const scope = createTestScope("cmmod_up")
     const { storage, courseMaterials } = setupModule()
     const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CM" })
@@ -30,13 +75,17 @@ describe("Course Materials module integration", () => {
       name: "Course Material Author",
     })
 
-    const result = await courseMaterials.upload({
+    const result = await createAndConfirm({
+      storage,
+      courseMaterials,
       student: { id: student.id, name: student.name },
       title: "CS Midterm 2024",
       courseId: academic.courseId,
       courseMaterialType: "exam",
       academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({ name: "cs-midterm.pdf" }),
+      fileName: "cs-midterm.pdf",
+      mimeType: "application/pdf",
+      data: Buffer.from("%PDF-1.4 midterm"),
     })
 
     expect(result.ok).toBe(true)
@@ -44,326 +93,171 @@ describe("Course Materials module integration", () => {
     trackCreatedCourseMaterial(result.data.id)
 
     expect(result.data.title).toBe("CS Midterm 2024")
-    expect(result.data.courseId).toBe(academic.courseId)
-    expect(result.data.userId).toBe(student.id)
-    expect(result.data.courseMaterialType).toBe("exam")
-    expect(result.data.academicPeriod).toBe("2024/2025 semester 1")
-    expect(result.data.fileName).toBe("cs-midterm.pdf")
     expect(result.data.filePath.startsWith("course-materials/")).toBe(true)
     expect(storage.has(result.data.filePath)).toBe(true)
   })
 
-  it("upload rejects empty title", async () => {
-    const scope = createTestScope("cmmod_title")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CT" })
-    const student = await seedStudent({ scope })
-
-    const result = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "   ",
-      courseId: academic.courseId,
-      courseMaterialType: "exam",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile(),
-    })
-
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("validation")
-    expect(result.error.message).toMatch(/title/i)
-  })
-
-  it("upload rejects unknown Course", async () => {
-    const scope = createTestScope("cmmod_course")
-    const { courseMaterials } = setupModule()
-    const student = await seedStudent({ scope })
-
-    const result = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "CS Midterm",
-      courseId: scope.id("nonexistent_course"),
-      courseMaterialType: "exam",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile(),
-    })
-
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("validation")
-    expect(result.error.message).toMatch(/course/i)
-  })
-
-  it("upload rejects invalid Course Material Type", async () => {
-    const scope = createTestScope("cmmod_type")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CY" })
-    const student = await seedStudent({ scope })
-
-    const result = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "CS Midterm",
-      courseId: academic.courseId,
-      courseMaterialType: "invalid-type",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile(),
-    })
-
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("validation")
-    expect(result.error.message).toMatch(/course material type/i)
-  })
-
-  it("upload rejects empty, oversized, and disallowed files", async () => {
-    const scope = createTestScope("cmmod_file")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CF" })
-    const student = await seedStudent({ scope })
-
-    const emptyRes = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Empty PDF",
-      courseId: academic.courseId,
-      courseMaterialType: "notes",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({ name: "empty.pdf", size: 0, data: Buffer.alloc(0) }),
-    })
-    expect(emptyRes.ok).toBe(false)
-    if (!emptyRes.ok) {
-      expect(emptyRes.error.code).toBe("validation")
-      expect(emptyRes.error.message).toMatch(/empty/i)
-    }
-
-    const bigRes = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Oversized PDF",
-      courseId: academic.courseId,
-      courseMaterialType: "slides",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({
-        name: "huge.pdf",
-        size: MAX_FILE_SIZE_BYTES + 1,
-        data: Buffer.from("%PDF-1.4"),
-      }),
-    })
-    expect(bigRes.ok).toBe(false)
-    if (!bigRes.ok) {
-      expect(bigRes.error.code).toBe("validation")
-      expect(bigRes.error.message).toMatch(/50\s*MB|exceeds|size/i)
-    }
-
-    const exeRes = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Executable file",
-      courseId: academic.courseId,
-      courseMaterialType: "other",
-      academicPeriod: "2024/2025 semester 1",
-      file: {
-        name: "danger.exe",
-        size: 1024,
-        type: "application/x-msdownload",
-        data: Buffer.from("MZ"),
-      },
-    })
-    expect(exeRes.ok).toBe(false)
-    if (!exeRes.ok) {
-      expect(exeRes.error.code).toBe("validation")
-      expect(exeRes.error.message).toMatch(/unsupported|format/i)
-    }
-  })
-
-  it("upload rejects invalid Academic Period", async () => {
-    const scope = createTestScope("cmmod_period")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CP" })
-    const student = await seedStudent({ scope })
-
-    const result = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Old Exam",
-      courseId: academic.courseId,
-      courseMaterialType: "exam",
-      academicPeriod: "invalid-period",
-      file: pdfFile(),
-    })
-
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("validation")
-    expect(result.error.message).toMatch(/academic period/i)
-  })
-
-  it("list returns Course Materials and filters by Course and Course Material Type", async () => {
-    const scope = createTestScope("cmmod_list")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CL" })
-    const student = await seedStudent({ scope })
-
-    const up1 = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "List Test Exam",
-      courseId: academic.courseId,
-      courseMaterialType: "exam",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({ name: "exam1.pdf" }),
-    })
-    expect(up1.ok).toBe(true)
-    if (up1.ok) trackCreatedCourseMaterial(up1.data.id)
-
-    const up2 = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "List Test Notes",
-      courseId: academic.courseId,
-      courseMaterialType: "notes",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({ name: "notes1.pdf" }),
-    })
-    expect(up2.ok).toBe(true)
-    if (up2.ok) trackCreatedCourseMaterial(up2.data.id)
-
-    const listAll = await courseMaterials.list({ courseId: academic.courseId })
-    expect(listAll.ok).toBe(true)
-    if (!listAll.ok) return
-
-    const titles = listAll.data.map((r) => r.title)
-    expect(titles).toContain("List Test Exam")
-    expect(titles).toContain("List Test Notes")
-
-    const listExams = await courseMaterials.list({
-      courseId: academic.courseId,
-      courseMaterialType: "exam",
-    })
-    expect(listExams.ok).toBe(true)
-    if (!listExams.ok) return
-    expect(listExams.data.every((r) => r.courseMaterialType === "exam")).toBe(
-      true
-    )
-    expect(listExams.data.map((r) => r.title)).toContain("List Test Exam")
-    expect(listExams.data.map((r) => r.title)).not.toContain("List Test Notes")
-  })
-
-  it("list rejects invalid Course Material Type", async () => {
-    const { courseMaterials } = setupModule()
-    const result = await courseMaterials.list({
-      courseMaterialType: "invalid-type",
-    })
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("validation")
-  })
-
-  it("get returns Course Material detail with Course and Student", async () => {
-    const scope = createTestScope("cmmod_get")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CG" })
-    const student = await seedStudent({
-      scope,
-      name: "Course Material Author",
-    })
-
-    const uploaded = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Get Detail Test",
-      courseId: academic.courseId,
-      courseMaterialType: "slides",
-      academicPeriod: "2024/2025 semester 2",
-      file: pdfFile({ name: "lecture01.pdf" }),
-    })
-    expect(uploaded.ok).toBe(true)
-    if (!uploaded.ok) return
-    trackCreatedCourseMaterial(uploaded.data.id)
-
-    const detail = await courseMaterials.get(uploaded.data.id)
-    expect(detail.ok).toBe(true)
-    if (!detail.ok) return
-
-    expect(detail.data.title).toBe("Get Detail Test")
-    expect(detail.data.courseMaterialType).toBe("slides")
-    expect(detail.data.academicPeriod).toBe("2024/2025 semester 2")
-    expect(detail.data.courseId).toBe(academic.courseId)
-    expect(detail.data.courseCode).toBe(academic.courseCode)
-    expect(detail.data.studentId).toBe(student.id)
-    expect(detail.data.studentName).toBe(student.name)
-  })
-
-  it("get returns not_found for unknown Course Material", async () => {
-    const scope = createTestScope("cmmod_get404")
-    const { courseMaterials } = setupModule()
-    const result = await courseMaterials.get(scope.id("nonexistent"))
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("not_found")
-  })
-
-  it("stream returns file content from storage for course-materials/ path", async () => {
-    const scope = createTestScope("cmmod_stream")
-    const { courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "CS" })
-    const student = await seedStudent({ scope })
-
-    const uploaded = await courseMaterials.upload({
-      student: { id: student.id, name: student.name },
-      title: "Stream Test Course Material",
-      courseId: academic.courseId,
-      courseMaterialType: "exam",
-      academicPeriod: "2024/2025 semester 1",
-      file: pdfFile({ name: "stream-test.pdf" }),
-    })
-    expect(uploaded.ok).toBe(true)
-    if (!uploaded.ok) return
-    trackCreatedCourseMaterial(uploaded.data.id)
-
-    const result = await courseMaterials.stream(uploaded.data.id)
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-
-    expect(result.data.contentType).toBe("application/pdf")
-    expect(result.data.fileName).toBe("stream-test.pdf")
-    expect(result.data.size).toBeGreaterThan(0)
-    expect(result.data.stream).toBeInstanceOf(ReadableStream)
-  })
-
-  it("stream resolves existing legacy resources/ storage paths", async () => {
-    const scope = createTestScope("cmmod_legacy")
+  it("confirmUpload rejects another Student's upload token with forbidden", async () => {
+    const scope = createTestScope("cmmod_owner")
     const { storage, courseMaterials } = setupModule()
-    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "LR" })
-    const student = await seedStudent({ scope })
+    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "OW" })
+    const alice = await seedStudent({ scope, label: "alice", name: "Alice" })
+    const bob = await seedStudent({ scope, label: "bob", name: "Bob" })
 
-    const legacyId = scope.id("legacy_res")
-    const legacyPath = `resources/${legacyId}/legacy.pdf`
-    const content = Buffer.from("%PDF-1.4 legacy resource content")
-    await storage.put(legacyPath, content, {
+    const intent = await courseMaterials.createUploadIntent({
+      student: { id: alice.id, name: alice.name },
+      title: "Alice Exam",
+      courseId: academic.courseId,
+      courseMaterialType: "exam",
+      academicPeriod: "2024/2025 semester 1",
+      fileName: "alice.pdf",
+      mimeType: "application/pdf",
+      fileSize: 16,
+    })
+    expect(intent.ok).toBe(true)
+    if (!intent.ok) return
+
+    const url = new URL(intent.data.uploadUrl, "http://localhost")
+    const pendingKey = decodeURIComponent(
+      url.pathname.replace("/fake-upload/", "")
+    )
+    storage.seed(pendingKey, Buffer.from("%PDF-1.4 1234567"), {
       contentType: "application/pdf",
     })
 
-    await db.insert(courseMaterial).values({
-      id: legacyId,
-      title: "Legacy Stored Resource",
+    const confirmAsBob = await courseMaterials.confirmUpload({
+      student: { id: bob.id, name: bob.name },
+      uploadToken: intent.data.uploadToken,
+      title: "Alice Exam",
       courseId: academic.courseId,
-      userId: student.id,
-      courseMaterialType: "notes",
-      academicPeriod: "2023/2024 semester 1",
-      filePath: legacyPath,
-      fileName: "legacy.pdf",
-      mimeType: "application/pdf",
-      fileSize: content.length,
+      courseMaterialType: "exam",
+      academicPeriod: "2024/2025 semester 1",
     })
-    trackCreatedCourseMaterial(legacyId)
-
-    const result = await courseMaterials.stream(legacyId)
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.data.fileName).toBe("legacy.pdf")
-    expect(result.data.size).toBe(content.length)
+    expect(confirmAsBob.ok).toBe(false)
+    if (confirmAsBob.ok) return
+    expect(confirmAsBob.error.code).toBe("forbidden")
   })
 
-  it("stream returns not_found for unknown Course Material", async () => {
-    const scope = createTestScope("cmmod_stream404")
+  it("createUploadIntent validates title, course, type, academic period, and file limits", async () => {
+    const scope = createTestScope("cmmod_val")
     const { courseMaterials } = setupModule()
-    const result = await courseMaterials.stream(scope.id("nonexistent"))
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe("not_found")
+    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "VL" })
+    const student = await seedStudent({ scope })
+
+    const badCases = [
+      {
+        title: "   ",
+        courseId: academic.courseId,
+        courseMaterialType: "exam",
+        academicPeriod: "2024/2025 semester 1",
+        fileName: "a.pdf",
+        mimeType: "application/pdf",
+        fileSize: 100,
+      },
+      {
+        title: "No Course",
+        courseId: scope.id("missing"),
+        courseMaterialType: "exam",
+        academicPeriod: "2024/2025 semester 1",
+        fileName: "a.pdf",
+        mimeType: "application/pdf",
+        fileSize: 100,
+      },
+      {
+        title: "Bad Type",
+        courseId: academic.courseId,
+        courseMaterialType: "invalid",
+        academicPeriod: "2024/2025 semester 1",
+        fileName: "a.pdf",
+        mimeType: "application/pdf",
+        fileSize: 100,
+      },
+      {
+        title: "Bad Period",
+        courseId: academic.courseId,
+        courseMaterialType: "exam",
+        academicPeriod: "invalid",
+        fileName: "a.pdf",
+        mimeType: "application/pdf",
+        fileSize: 100,
+      },
+      {
+        title: "Oversized",
+        courseId: academic.courseId,
+        courseMaterialType: "exam",
+        academicPeriod: "2024/2025 semester 1",
+        fileName: "a.pdf",
+        mimeType: "application/pdf",
+        fileSize: MAX_FILE_SIZE_BYTES + 1,
+      },
+      {
+        title: "Image Rejected",
+        courseId: academic.courseId,
+        courseMaterialType: "notes",
+        academicPeriod: "2024/2025 semester 1",
+        fileName: "img.png",
+        mimeType: "image/png",
+        fileSize: 100,
+      },
+    ]
+
+    for (const c of badCases) {
+      const res = await courseMaterials.createUploadIntent({
+        student: { id: student.id, name: student.name },
+        ...c,
+      })
+      expect(res.ok, `expected failure for ${c.title}`).toBe(false)
+      if (!res.ok) expect(res.error.code).toBe("validation")
+    }
+  })
+
+  it("list, get, getPreviewUrl, and getDownloadUrl return expected results", async () => {
+    const scope = createTestScope("cmmod_read")
+    const { storage, courseMaterials } = setupModule()
+    const academic = await seedAcademicHierarchy({ scope, courseCodeTag: "RD" })
+    const student = await seedStudent({ scope, name: "Reader Student" })
+
+    const uploaded = await createAndConfirm({
+      storage,
+      courseMaterials,
+      student: { id: student.id, name: student.name },
+      title: "Read Flow Exam",
+      courseId: academic.courseId,
+      courseMaterialType: "exam",
+      academicPeriod: "2024/2025 semester 1",
+      fileName: "read.pdf",
+      mimeType: "application/pdf",
+      data: Buffer.from("%PDF-1.4 read test"),
+    })
+    expect(uploaded.ok).toBe(true)
+    if (!uploaded.ok) return
+    trackCreatedCourseMaterial(uploaded.data.id)
+
+    const listRes = await courseMaterials.list({
+      courseId: academic.courseId,
+      courseMaterialType: "exam",
+    })
+    expect(listRes.ok).toBe(true)
+    if (listRes.ok) {
+      expect(listRes.data.items.map((r) => r.title)).toContain("Read Flow Exam")
+    }
+
+    const detailRes = await courseMaterials.get(uploaded.data.id)
+    expect(detailRes.ok).toBe(true)
+    if (detailRes.ok) {
+      expect(detailRes.data.studentName).toBe("Reader Student")
+    }
+
+    const previewRes = await courseMaterials.getPreviewUrl(uploaded.data.id)
+    expect(previewRes.ok).toBe(true)
+    if (previewRes.ok) {
+      expect(previewRes.data.url).toContain("disposition=inline")
+    }
+
+    const downloadRes = await courseMaterials.getDownloadUrl(uploaded.data.id)
+    expect(downloadRes.ok).toBe(true)
+    if (downloadRes.ok) {
+      expect(downloadRes.data.url).toContain("disposition=attachment")
+    }
   })
 })

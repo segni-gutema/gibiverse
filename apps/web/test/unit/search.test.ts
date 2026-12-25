@@ -1,9 +1,12 @@
 import { expect, test } from "vitest"
 import {
+  buildPageWindow,
   buildSearchPageUrl,
   buildSearchQuery,
-  getSearchEmptyState,
   emptySearchResponse,
+  formatSearchCount,
+  getSearchEmptyState,
+  parseSearchPage,
 } from "../../app/search/presentation.js"
 
 test("buildSearchQuery formats url and query params correctly", () => {
@@ -105,4 +108,40 @@ test("emptySearchResponse returns zeroed response with courses without network f
     questions: 0,
     courses: 0,
   })
+  expect(platformResult.matchMode).toBe("fts")
+  expect(platformResult.pagination).toBeNull()
+})
+
+test("formatSearchCount caps counts at 100+ when at or above 101", () => {
+  expect(formatSearchCount(0)).toBe("0")
+  expect(formatSearchCount(42)).toBe("42")
+  expect(formatSearchCount(100)).toBe("100")
+  expect(formatSearchCount(101)).toBe("100+")
+  expect(formatSearchCount(250)).toBe("100+")
+})
+
+test("parseSearchPage clamps invalid and out-of-range page params", () => {
+  expect(parseSearchPage(undefined)).toBe(1)
+  expect(parseSearchPage("0")).toBe(1)
+  expect(parseSearchPage("-3")).toBe(1)
+  expect(parseSearchPage("abc")).toBe(1)
+  expect(parseSearchPage("3")).toBe(3)
+  expect(parseSearchPage("150")).toBe(100)
+})
+
+test("buildPageWindow returns a compact sliding window of page numbers", () => {
+  expect(buildPageWindow(1, 3)).toEqual([1, 2, 3])
+  expect(buildPageWindow(1, 10)).toEqual([1, 2, 3, 4, 5])
+  expect(buildPageWindow(5, 10)).toEqual([3, 4, 5, 6, 7])
+  expect(buildPageWindow(10, 10)).toEqual([6, 7, 8, 9, 10])
+  expect(buildPageWindow(1, 0)).toEqual([])
+})
+
+test("buildSearchPageUrl includes unanswered and page params when provided", () => {
+  expect(
+    buildSearchPageUrl("matrices", "questions", { unanswered: true, page: 1 })
+  ).toBe("/search?q=matrices&type=questions&unanswered=true&page=1")
+  expect(buildSearchPageUrl("matrices", "courses", { page: 2 })).toBe(
+    "/search?q=matrices&type=courses&page=2"
+  )
 })

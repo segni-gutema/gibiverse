@@ -1,17 +1,34 @@
 import { UploadCourseMaterialButton } from "@/components/upload-course-material-button"
 import { getServerClient } from "@/lib/server-api-client"
+import type { University } from "@gibiverse/shared/types"
 
 export const dynamic = "force-dynamic"
 
-export default async function CourseMaterialsUploadPage() {
-  const client = await getServerClient()
-  const [univRes, courseRes] = await Promise.all([
-    client.api.universities.$get().catch(() => null),
-    client.api.courses.$get({ query: {} }).catch(() => null),
-  ])
+function firstParam(value: string | string[] | undefined): string | undefined {
+  if (typeof value === "string") return value.trim() || undefined
+  if (Array.isArray(value)) return value[0]?.trim() || undefined
+  return undefined
+}
 
-  const universities = univRes && univRes.ok ? await univRes.json() : []
-  const courses = courseRes && courseRes.ok ? await courseRes.json() : []
+export default async function CourseMaterialsUploadPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+} = {}) {
+  const params = searchParams ? await searchParams : {}
+  const initialCourseId = firstParam(params.courseId)
+  const initialUniversityId = firstParam(params.universityId)
+
+  let universities: University[] = []
+  try {
+    const client = await getServerClient()
+    const univRes = await client.api.universities.$get().catch(() => null)
+    if (univRes && univRes.ok) {
+      universities = await univRes.json()
+    }
+  } catch {
+    universities = []
+  }
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 px-4 py-12 sm:px-6 lg:px-8">
@@ -25,8 +42,9 @@ export default async function CourseMaterialsUploadPage() {
       </div>
       <UploadCourseMaterialButton
         universities={universities}
-        courses={courses}
         autoOpen
+        initialCourseId={initialCourseId}
+        initialUniversityId={initialUniversityId}
       />
     </div>
   )

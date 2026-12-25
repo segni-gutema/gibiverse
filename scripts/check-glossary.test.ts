@@ -41,3 +41,21 @@ test("ignores comments, imports, and canonical glossary terms", () => {
   const violations = findGlossaryViolations(sample, "apps/web/app/clean.tsx")
   expect(violations).toHaveLength(0)
 })
+
+test("allows canonical account and profile terms while still flagging member", () => {
+  const allowedSample = [
+    'const heading = "Account Settings"',
+    'const note = "Public profile pages are deferred out of v2"',
+  ].join("\n")
+
+  expect(
+    findGlossaryViolations(allowedSample, "apps/web/app/account.tsx")
+  ).toHaveLength(0)
+
+  const memberSample = 'const label = "Become a member today"'
+  const memberViolations = findGlossaryViolations(
+    memberSample,
+    "apps/web/app/example.tsx"
+  )
+  expect(memberViolations.some((v) => /member/i.test(v.avoid))).toBe(true)
+})

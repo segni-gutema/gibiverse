@@ -1,18 +1,42 @@
 import type { MiddlewareHandler } from "hono"
-import { auth } from "../lib/auth.js"
+import { auth as defaultAuth } from "../lib/auth.js"
 
-export type AuthUser = typeof auth.$Infer.Session.user
-export type AuthSession = typeof auth.$Infer.Session.session
+export type AuthUser = typeof defaultAuth.$Infer.Session.user
+export type AuthSession = typeof defaultAuth.$Infer.Session.session
+
+export type AuthProvider = {
+  handler: (request: Request) => Promise<Response>
+  api: {
+    getSession: (input: {
+      headers: Headers
+    }) => Promise<{ user: AuthUser; session: AuthSession } | null>
+    setPassword?: (input: {
+      body: { newPassword: string }
+      headers: Headers
+    }) => Promise<{ status: boolean }>
+    verifyPassword?: (input: {
+      body: { password: string }
+      headers: Headers
+    }) => Promise<{ status: boolean }>
+    deleteUser?: (input: {
+      body: { token?: string; password?: string; callbackURL?: string }
+      headers: Headers
+      returnHeaders?: true
+    }) => Promise<unknown>
+  }
+}
 
 declare module "hono" {
   interface ContextVariableMap {
+    auth?: AuthProvider
     user: AuthUser | null
     session: AuthSession | null
   }
 }
 
 export const requireAuth: MiddlewareHandler = async (c, next) => {
-  const session = await auth.api.getSession({
+  const activeAuth = c.get("auth") ?? defaultAuth
+  const session = await activeAuth.api.getSession({
     headers: c.req.raw.headers,
   })
 
@@ -26,7 +50,8 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
 }
 
 export const optionalAuth: MiddlewareHandler = async (c, next) => {
-  const session = await auth.api.getSession({
+  const activeAuth = c.get("auth") ?? defaultAuth
+  const session = await activeAuth.api.getSession({
     headers: c.req.raw.headers,
   })
 

@@ -3,10 +3,18 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { GraduationCap, Loader2, AlertCircle } from "lucide-react"
+import {
+  GraduationCap,
+  Loader2,
+  AlertCircle,
+  MailCheck,
+  CheckCircle2,
+} from "lucide-react"
 import { Button } from "@gibiverse/ui/components/button"
-import { signUp, useSession } from "@/lib/auth-client"
+import { sendVerificationEmail, signUp, useSession } from "@/lib/auth-client"
 import { GoogleAuthButton } from "@/components/google-auth-button"
+
+const RESEND_COOLDOWN_SECONDS = 60
 
 function SignUpForm() {
   const router = useRouter()
@@ -20,6 +28,13 @@ function SignUpForm() {
   const [password, setPassword] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const [submittedEmail, setSubmittedEmail] = React.useState<string | null>(
+    null
+  )
+  const [isResending, setIsResending] = React.useState(false)
+  const [resendMessage, setResendMessage] = React.useState<string | null>(null)
+  const [resendError, setResendError] = React.useState<string | null>(null)
+  const [cooldown, setCooldown] = React.useState(0)
 
   // Redirect to home if already authenticated
   React.useEffect(() => {
@@ -27,6 +42,15 @@ function SignUpForm() {
       router.replace("/")
     }
   }, [session, isSessionPending, router])
+
+  // Countdown for resend verification button
+  React.useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -49,9 +73,10 @@ function SignUpForm() {
 
     setIsLoading(true)
     try {
+      const normalizedEmail = email.trim()
       const result = await signUp.email({
         name: name.trim(),
-        email,
+        email: normalizedEmail,
         password,
         callbackURL: callbackUrl,
       })
@@ -62,8 +87,10 @@ function SignUpForm() {
             "Failed to register student. Please try again."
         )
       } else {
-        router.push(callbackUrl)
-        router.refresh()
+        setSubmittedEmail(normalizedEmail)
+        setCooldown(RESEND_COOLDOWN_SECONDS)
+        setResendMessage(null)
+        setResendError(null)
       }
     } catch (err: unknown) {
       const message =
@@ -74,10 +101,113 @@ function SignUpForm() {
     }
   }
 
+  const handleResendVerification = async () => {
+    if (!submittedEmail || cooldown > 0 || isResending) return
+    setIsResending(true)
+    setResendMessage(null)
+    setResendError(null)
+    try {
+      const result = await sendVerificationEmail({
+        email: submittedEmail,
+        callbackURL: callbackUrl,
+      })
+      if (result?.error) {
+        setResendError(
+          result.error.message || "Failed to resend verification email."
+        )
+      } else {
+        setResendMessage("A new verification email has been sent.")
+        setCooldown(RESEND_COOLDOWN_SECONDS)
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to resend verification email."
+      setResendError(message)
+    } finally {
+      setIsResending(false)
+    }
+  }
+
   if (isSessionPending) {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  const signInHref = `/sign-in${callbackUrl !== "/" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`
+
+  if (submittedEmail) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-4 py-12 sm:px-6">
+        <div className="mb-8 flex flex-col items-center space-y-2 text-center">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <MailCheck className="size-7" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Check your email
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            We sent a verification link to{" "}
+            <span className="font-medium text-foreground">
+              {submittedEmail}
+            </span>
+            . Click the link to verify your email and sign in.
+          </p>
+        </div>
+
+        <div className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-sm">
+          {resendMessage && (
+            <div
+              className="flex items-center gap-2 rounded-lg bg-primary/10 p-3 text-sm text-primary"
+              role="status"
+            >
+              <CheckCircle2 className="size-4 shrink-0" />
+              <span>{resendMessage}</span>
+            </div>
+          )}
+
+          {resendError && (
+            <div
+              className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+              role="alert"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{resendError}</span>
+            </div>
+          )}
+
+          <p className="text-sm text-muted-foreground">
+            The verification link expires in 24 hours. Didn&apos;t receive it?
+            Check your spam folder or resend the email below.
+          </p>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={cooldown > 0 || isResending}
+            onClick={handleResendVerification}
+          >
+            {isResending ? (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            ) : null}
+            {cooldown > 0
+              ? `Resend verification email (${cooldown}s)`
+              : "Resend verification email"}
+          </Button>
+
+          <Button
+            render={<Link href={signInHref} />}
+            nativeButton={false}
+            className="w-full"
+          >
+            Back to Sign In
+          </Button>
+        </div>
       </div>
     )
   }
@@ -203,7 +333,7 @@ function SignUpForm() {
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already registered?{" "}
         <Link
-          href={`/sign-in${callbackUrl !== "/" ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""}`}
+          href={signInHref}
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
           Sign In

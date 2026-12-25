@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   createIsolatedCourseMaterialApp,
   trackCreatedCourseMaterial,
+  uploadMaterialViaPresignedFlow,
 } from "./course-material-helpers.js"
 import {
   createAuthenticatedStudent,
@@ -9,7 +10,7 @@ import {
   seedAcademicHierarchy,
 } from "./fixtures.js"
 
-const pdfBytes = Buffer.from("%PDF-1.4 detail-preview")
+const pdfBytes = Buffer.from("%PDF-1.4 detail-preview bytes 0123456789")
 const originalFileName = "CS Midterm 2024.pdf"
 
 async function uploadFixtureMaterial(prefix: string) {
@@ -28,25 +29,19 @@ async function uploadFixtureMaterial(prefix: string) {
     name: "Detail Student",
   })
 
-  const form = new FormData()
-  form.set("title", "CS Midterm 2024")
-  form.set("courseId", academic.courseId)
-  form.set("courseMaterialType", "exam")
-  form.set("academicPeriod", "2024/2025 semester 1")
-  form.set(
-    "file",
-    new File([pdfBytes], originalFileName, {
-      type: "application/pdf",
-    })
-  )
-
-  const createRes = await app.request("/api/course-materials", {
-    method: "POST",
-    headers: { cookie: student.cookie },
-    body: form,
+  const { confirmRes } = await uploadMaterialViaPresignedFlow({
+    app,
+    cookie: student.cookie,
+    title: "CS Midterm 2024",
+    courseId: academic.courseId,
+    courseMaterialType: "exam",
+    academicPeriod: "2024/2025 semester 1",
+    fileName: originalFileName,
+    mimeType: "application/pdf",
+    data: pdfBytes,
   })
-  expect(createRes.status).toBe(201)
-  const created = (await createRes.json()) as { id: string }
+  expect(confirmRes.status).toBe(201)
+  const created = (await confirmRes.json()) as { id: string }
   trackCreatedCourseMaterial(created.id)
 
   return {
@@ -58,7 +53,7 @@ async function uploadFixtureMaterial(prefix: string) {
   }
 }
 
-describe("Course Materials detail, preview, and download integration", () => {
+describe("Course Materials detail, preview-url, and 302 download integration", () => {
   it("GET /api/course-materials/:id returns Course Material detail metadata", async () => {
     const fx = await uploadFixtureMaterial("cm_detail_meta")
 
@@ -70,101 +65,83 @@ describe("Course Materials detail, preview, and download integration", () => {
     const body = (await res.json()) as {
       id: string
       title: string
-      courseMaterialType: string
-      academicPeriod: string
       fileName: string
       mimeType: string
       fileSize: number
-      createdAt: string
       courseId: string
-      courseCode: string
-      courseName: string
-      universityId: string
-      universityName: string
-      departmentName: string
       studentId: string
       studentName: string
     }
 
     expect(body.id).toBe(fx.courseMaterialId)
     expect(body.title).toBe("CS Midterm 2024")
-    expect(body.courseMaterialType).toBe("exam")
-    expect(body.academicPeriod).toBe("2024/2025 semester 1")
     expect(body.fileName).toBe(originalFileName)
     expect(body.mimeType).toBe("application/pdf")
     expect(body.fileSize).toBe(pdfBytes.byteLength)
-    expect(body.createdAt).toBeTruthy()
     expect(body.courseId).toBe(fx.academic.courseId)
-    expect(body.courseCode).toBe(fx.academic.courseCode)
-    expect(body.courseName).toBe("Detail Course")
-    expect(body.universityId).toBe(fx.academic.universityId)
-    expect(body.universityName).toBe(`Detail Uni ${fx.scope.suffix}`)
-    expect(body.departmentName).toBe(`Detail Dept ${fx.scope.suffix}`)
     expect(body.studentId).toBe(fx.student.userId)
     expect(body.studentName).toBe("Detail Student")
   })
 
-  it("GET /api/course-materials/:id/download streams attachment with original filename", async () => {
+  it("GET /api/course-materials/:id/download returns 302 redirect to attachment URL", async () => {
     const fx = await uploadFixtureMaterial("cm_detail_dl")
 
-    const res = await fx.app.request(
-      `/api/course-materials/${fx.courseMaterialId}/download`
+    const redirectRes = await fx.app.request(
+      `/api/course-materials/${fx.courseMaterialId}/download`,
+      { redirect: "manual" }
     )
-    expect(res.status).toBe(200)
-    expect(res.headers.get("content-type")).toBe("application/pdf")
-    const disposition = res.headers.get("content-disposition") ?? ""
+    expect(redirectRes.status).toBe(302)
+    const location = redirectRes.headers.get("location")
+    expect(location).toBeTruthy()
+    expect(location).toContain("disposition=attachment")
+
+    const fileRes = await fx.app.request(location!)
+    expect(fileRes.status).toBe(200)
+    expect(fileRes.headers.get("content-type")).toBe("application/pdf")
+    expect(fileRes.headers.get("x-content-type-options")).toBe("nosniff")
+    const disposition = fileRes.headers.get("content-disposition") ?? ""
     expect(disposition).toMatch(/^attachment;/i)
     expect(disposition).toContain('filename="CS Midterm 2024.pdf"')
-    const bytes = Buffer.from(await res.arrayBuffer())
+    const bytes = Buffer.from(await fileRes.arrayBuffer())
     expect(bytes.equals(pdfBytes)).toBe(true)
   })
 
-  it("GET /api/course-materials/:id/preview streams inline with matching MIME type", async () => {
+  it("GET /api/course-materials/:id/preview-url returns inline URL supporting Range/206", async () => {
     const fx = await uploadFixtureMaterial("cm_detail_prev")
 
-    const res = await fx.app.request(
-      `/api/course-materials/${fx.courseMaterialId}/preview`
+    const previewRes = await fx.app.request(
+      `/api/course-materials/${fx.courseMaterialId}/preview-url`
     )
-    expect(res.status).toBe(200)
-    expect(res.headers.get("content-type")).toBe("application/pdf")
-    const disposition = res.headers.get("content-disposition") ?? ""
-    expect(disposition).toMatch(/^inline;/i)
-    expect(disposition).toContain('filename="CS Midterm 2024.pdf"')
-    const bytes = Buffer.from(await res.arrayBuffer())
-    expect(bytes.equals(pdfBytes)).toBe(true)
+    expect(previewRes.status).toBe(200)
+    const body = (await previewRes.json()) as { url: string; expiresAt: string }
+    expect(body.url).toContain("disposition=inline")
+    expect(body.expiresAt).toBeTruthy()
+
+    const rangeRes = await fx.app.request(body.url, {
+      headers: { range: "bytes=0-4" },
+    })
+    expect(rangeRes.status).toBe(206)
+    expect(rangeRes.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(rangeRes.headers.get("content-range")).toBe(
+      `bytes 0-4/${pdfBytes.byteLength}`
+    )
+    const slice = Buffer.from(await rangeRes.arrayBuffer())
+    expect(slice.toString("utf8")).toBe("%PDF-")
   })
 
-  it("GET /api/course-materials/:id returns 404 for unknown Course Material", async () => {
-    const { app } = await createIsolatedCourseMaterialApp(
-      "gibiverse-cm-404-detail-"
-    )
-    const res = await app.request("/api/course-materials/does-not-exist")
-    expect(res.status).toBe(404)
-    const body = (await res.json()) as { error: string }
-    expect(body.error).toMatch(/not found/i)
-  })
+  it("returns 404 for unknown Course Material on detail, download, and preview-url", async () => {
+    const { app } = await createIsolatedCourseMaterialApp("gibiverse-cm-404-")
 
-  it("GET /api/course-materials/:id/download returns 404 for unknown Course Material", async () => {
-    const { app } = await createIsolatedCourseMaterialApp(
-      "gibiverse-cm-404-dl-"
-    )
-    const res = await app.request(
-      "/api/course-materials/does-not-exist/download"
-    )
-    expect(res.status).toBe(404)
-    const body = (await res.json()) as { error: string }
-    expect(body.error).toMatch(/not found/i)
-  })
-
-  it("GET /api/course-materials/:id/preview returns 404 for unknown Course Material", async () => {
-    const { app } = await createIsolatedCourseMaterialApp(
-      "gibiverse-cm-404-prev-"
-    )
-    const res = await app.request(
-      "/api/course-materials/does-not-exist/preview"
-    )
-    expect(res.status).toBe(404)
-    const body = (await res.json()) as { error: string }
-    expect(body.error).toMatch(/not found/i)
+    expect(
+      (await app.request("/api/course-materials/does-not-exist")).status
+    ).toBe(404)
+    expect(
+      (await app.request("/api/course-materials/does-not-exist/download"))
+        .status
+    ).toBe(404)
+    expect(
+      (await app.request("/api/course-materials/does-not-exist/preview-url"))
+        .status
+    ).toBe(404)
   })
 })

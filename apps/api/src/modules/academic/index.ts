@@ -1,9 +1,16 @@
-import { and, desc, eq, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm"
 import type {
   CourseDetailsData,
   CourseSummary,
-  ScopedCourseMaterial,
-  ScopedQuestion,
+  OffsetPage,
+} from "@gibiverse/shared/types"
+import {
+  DEFAULT_SEARCH_COURSES_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  OFFSET_MAX_PAGE,
+  SEARCH_COUNT_CAP,
+  SEARCH_TRIGRAM_MIN_LENGTH,
+  SEARCH_TRIGRAM_THRESHOLD,
 } from "@gibiverse/shared/types"
 import { university, department, course } from "../../db/schema/academic.js"
 import { courseMaterial } from "../../db/schema/course-material.js"
@@ -15,9 +22,12 @@ import {
   type Result,
   type DomainError,
 } from "../../lib/result.js"
+import { escapeLike } from "../../lib/sql.js"
 
 export type { DomainError as AcademicError }
 export type AcademicResult<T> = Result<T>
+
+export type CourseSort = "relevance" | "code-asc" | "materials-desc" | "qa-desc"
 
 export const materialsCountSql = sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${courseMaterial} WHERE ${courseMaterial.courseId} = ${course.id}), 0)`
 export const questionsCountSql = sql<number>`COALESCE((SELECT COUNT(*)::int FROM ${question} WHERE ${question.courseId} = ${course.id}), 0)`
@@ -70,9 +80,94 @@ export function formatCourseSummary(row: {
   }
 }
 
+function buildLikePatterns(trimmedQuery: string) {
+  const lower = trimmedQuery.toLowerCase()
+  const escaped = escapeLike(lower)
+  return {
+    lowerQuery: lower,
+    prefixPattern: `${escaped}%`,
+    containsPattern: `%${escaped}%`,
+  }
+}
+
+function courseFtsCondition(trimmedQuery: string, prefixPattern: string): SQL {
+  return or(
+    sql`${course}.search_vector @@ websearch_to_tsquery('english', ${trimmedQuery})`,
+    sql`lower(${course.code}) LIKE ${prefixPattern} ESCAPE '\\'`
+  )!
+}
+
+function courseFuzzyCondition(
+  trimmedQuery: string,
+  containsPattern: string
+): SQL {
+  return or(
+    sql`similarity(${course.code}, ${trimmedQuery}) >= ${SEARCH_TRIGRAM_THRESHOLD}`,
+    sql`similarity(${course.name}, ${trimmedQuery}) >= ${SEARCH_TRIGRAM_THRESHOLD}`,
+    ilike(course.code, containsPattern),
+    ilike(course.name, containsPattern)
+  )!
+}
+
+function codeRankSql(lowerQuery: string, prefixPattern: string): SQL {
+  return sql`CASE
+    WHEN lower(${course.code}) = ${lowerQuery} THEN 3
+    WHEN lower(${course.code}) LIKE ${prefixPattern} ESCAPE '\\' THEN 2
+    ELSE 0
+  END`
+}
+
+function extractCappedCount(result: unknown): number {
+  const rows = Array.isArray(result)
+    ? result
+    : result &&
+        typeof result === "object" &&
+        "rows" in result &&
+        Array.isArray(result.rows)
+      ? result.rows
+      : []
+  const row = rows[0]
+  if (row && typeof row === "object" && "count" in row) {
+    return Number(row.count ?? 0)
+  }
+  return 0
+}
+
+function clampPage(page?: number): number {
+  if (!page || !Number.isFinite(page)) return 1
+  return Math.min(OFFSET_MAX_PAGE, Math.max(1, Math.trunc(page)))
+}
+
+function clampPageSize(pageSize?: number): number {
+  if (!pageSize || !Number.isFinite(pageSize)) {
+    return DEFAULT_SEARCH_COURSES_PAGE_SIZE
+  }
+  return Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(pageSize)))
+}
+
+function buildOffsetPagination(
+  page: number,
+  pageSize: number,
+  rawTotal: number
+): { total: number; totalPages: number; hasMore: boolean } {
+  const isTotalCapped = rawTotal >= SEARCH_COUNT_CAP
+  const total = Math.min(rawTotal, SEARCH_COUNT_CAP)
+  const displayTotal = isTotalCapped ? SEARCH_COUNT_CAP - 1 : total
+  const totalPages = Math.min(
+    OFFSET_MAX_PAGE,
+    Math.max(1, Math.ceil(displayTotal / pageSize))
+  )
+  const hasMore = page < totalPages
+  return { total, totalPages, hasMore }
+}
+
 export type CourseFilters = {
+  q?: string
   universityId?: string
   departmentId?: string
+  sort?: CourseSort | string
+  page?: number
+  pageSize?: number
 }
 
 export function createAcademic(deps: { db: Db }) {
@@ -107,21 +202,107 @@ export function createAcademic(deps: { db: Db }) {
     return ok(rows)
   }
 
-  async function listCourses(filters: CourseFilters = {}) {
-    const conditions: SQL[] = []
+  async function countCourses(whereClause: SQL | undefined): Promise<number> {
+    const res = await db.execute<{ count: number }>(
+      sql`SELECT COUNT(*)::int AS count FROM (
+        SELECT 1 FROM ${course}
+        WHERE ${whereClause ?? sql`TRUE`}
+        LIMIT ${SEARCH_COUNT_CAP}
+      ) AS capped_courses`
+    )
+    return extractCappedCount(res)
+  }
+
+  async function listCourses(
+    filters: CourseFilters = {}
+  ): Promise<AcademicResult<OffsetPage<CourseSummary>>> {
+    const trimmedQuery = filters.q?.trim() ?? ""
+    const safePage = clampPage(filters.page)
+    const safePageSize = clampPageSize(filters.pageSize)
+    const requestedSort = filters.sort
+    const sort: CourseSort =
+      requestedSort === "code-asc" ||
+      requestedSort === "materials-desc" ||
+      requestedSort === "qa-desc" ||
+      requestedSort === "relevance"
+        ? requestedSort
+        : trimmedQuery
+          ? "relevance"
+          : "code-asc"
+
+    const filterConditions: SQL[] = []
     if (filters.universityId) {
-      conditions.push(eq(course.universityId, filters.universityId))
+      filterConditions.push(eq(course.universityId, filters.universityId))
     }
     if (filters.departmentId) {
-      conditions.push(eq(course.departmentId, filters.departmentId))
+      filterConditions.push(eq(course.departmentId, filters.departmentId))
     }
 
-    const rows = await courseWithCounts(db)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(course.code)
+    const { lowerQuery, prefixPattern, containsPattern } =
+      buildLikePatterns(trimmedQuery)
 
-    const mapped: CourseSummary[] = rows.map(formatCourseSummary)
-    return ok(mapped)
+    let queryCondition: SQL | undefined
+    let rawTotal: number | null = null
+    if (trimmedQuery) {
+      queryCondition = courseFtsCondition(trimmedQuery, prefixPattern)
+      rawTotal = await countCourses(and(queryCondition, ...filterConditions))
+      if (rawTotal === 0 && trimmedQuery.length >= SEARCH_TRIGRAM_MIN_LENGTH) {
+        const fuzzyCondition = courseFuzzyCondition(
+          trimmedQuery,
+          containsPattern
+        )
+        const fuzzyTotal = await countCourses(
+          and(fuzzyCondition, ...filterConditions)
+        )
+        if (fuzzyTotal > 0) {
+          queryCondition = fuzzyCondition
+          rawTotal = fuzzyTotal
+        }
+      }
+    }
+
+    const conditions: SQL[] = []
+    if (queryCondition) conditions.push(queryCondition)
+    conditions.push(...filterConditions)
+
+    const useRelevance = Boolean(trimmedQuery) && sort === "relevance"
+
+    const orderBy = useRelevance
+      ? [
+          desc(codeRankSql(lowerQuery, prefixPattern)),
+          desc(
+            sql`ts_rank(${course}.search_vector, websearch_to_tsquery('english', ${trimmedQuery}), 1)`
+          ),
+          desc(
+            sql`GREATEST(similarity(${course.code}, ${trimmedQuery}), similarity(${course.name}, ${trimmedQuery}))`
+          ),
+          asc(course.code),
+          asc(course.id),
+        ]
+      : sort === "materials-desc"
+        ? [desc(materialsCountSql), asc(course.code), asc(course.id)]
+        : sort === "qa-desc"
+          ? [desc(questionsCountSql), asc(course.code), asc(course.id)]
+          : [asc(course.code), asc(course.id)]
+
+    const rawCourses = await courseWithCounts(db)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(...orderBy)
+      .limit(safePageSize)
+      .offset((safePage - 1) * safePageSize)
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined
+    const total = rawTotal ?? (await countCourses(whereClause))
+    const pagination = buildOffsetPagination(safePage, safePageSize, total)
+
+    return ok({
+      items: rawCourses.map(formatCourseSummary),
+      page: safePage,
+      pageSize: safePageSize,
+      total: pagination.total,
+      totalPages: pagination.totalPages,
+      hasMore: pagination.hasMore,
+    })
   }
 
   async function getCourseDetails(
@@ -135,43 +316,7 @@ export function createAcademic(deps: { db: Db }) {
       return err("not_found", "Course not found")
     }
 
-    const [materials, questions] = await Promise.all([
-      db
-        .select({
-          id: courseMaterial.id,
-          title: courseMaterial.title,
-          courseMaterialType: courseMaterial.courseMaterialType,
-          academicPeriod: courseMaterial.academicPeriod,
-          fileName: courseMaterial.fileName,
-          fileSize: courseMaterial.fileSize,
-          mimeType: courseMaterial.mimeType,
-          createdAt: courseMaterial.createdAt,
-        })
-        .from(courseMaterial)
-        .where(eq(courseMaterial.courseId, id))
-        .orderBy(desc(courseMaterial.createdAt)),
-      db
-        .select({
-          id: question.id,
-          title: question.title,
-          body: question.body,
-          voteScore: question.voteScore,
-          answerCount: question.answerCount,
-          acceptedAnswerId: question.acceptedAnswerId,
-          createdAt: question.createdAt,
-        })
-        .from(question)
-        .where(eq(question.courseId, id))
-        .orderBy(desc(question.createdAt)),
-    ])
-
-    const detailsData: CourseDetailsData = {
-      ...formatCourseSummary(courseData),
-      materials: materials as ScopedCourseMaterial[],
-      questions: questions as ScopedQuestion[],
-    }
-
-    return ok(detailsData)
+    return ok(formatCourseSummary(courseData))
   }
 
   return {

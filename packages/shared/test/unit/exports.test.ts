@@ -4,10 +4,6 @@ describe("@gibiverse/shared subpath exports", () => {
   it("resolves ./types and provides domain type definitions", async () => {
     const typesModule = await import("@gibiverse/shared/types")
     expect(typesModule).toBeTypeOf("object")
-    expect(typesModule.voteTargetTypeSchema).toBeDefined()
-    expect(typesModule.voteValueSchema).toBeDefined()
-    expect(typesModule.currentVoteSchema).toBeDefined()
-    expect(typesModule.castVoteSchema).toBeDefined()
     expect(typesModule.questionSortSchema).toBeDefined()
     expect(typesModule.askQuestionSchema).toBeDefined()
     expect(typesModule.postAnswerSchema).toBeDefined()
@@ -22,8 +18,9 @@ describe("@gibiverse/shared subpath exports", () => {
     ).toBeUndefined()
     expect(typesModule.MAX_FILE_SIZE_MB).toBe(50)
     expect(typesModule.MAX_FILE_SIZE_BYTES).toBe(50 * 1024 * 1024)
-    expect(typesModule.ALLOWED_EXTENSIONS).toBeDefined()
-    expect(typesModule.ALLOWED_MIME_TYPES).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_ALLOWED_EXTENSIONS).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_MIME_BY_EXT).toBeDefined()
+    expect(typesModule.COURSE_MATERIAL_ACCEPT).toBe(".pdf,.docx,.pptx")
   })
 
   it("resolves ./validation and provides validation schemas", async () => {
@@ -31,17 +28,14 @@ describe("@gibiverse/shared subpath exports", () => {
     expect(validationModule).toBeTruthy()
     expect(validationModule.academicPeriodSchema).toBeDefined()
     expect(validationModule.semesterSchema).toBeDefined()
-    expect(validationModule.voteTargetTypeSchema).toBeDefined()
-    expect(validationModule.voteValueSchema).toBeDefined()
-    expect(validationModule.currentVoteSchema).toBeDefined()
-    expect(validationModule.castVoteSchema).toBeDefined()
     expect(validationModule.questionSortSchema).toBeDefined()
     expect(validationModule.askQuestionSchema).toBeDefined()
     expect(validationModule.postAnswerSchema).toBeDefined()
     expect(validationModule.acceptAnswerSchema).toBeDefined()
     expect(validationModule.courseMaterialTypeSchema).toBeDefined()
     expect(validationModule.listCourseMaterialsQuerySchema).toBeDefined()
-    expect(validationModule.uploadCourseMaterialSchema).toBeDefined()
+    expect(validationModule.courseMaterialUploadIntentSchema).toBeDefined()
+    expect(validationModule.confirmCourseMaterialUploadSchema).toBeDefined()
     expect(validationModule.departmentQuerySchema).toBeDefined()
     expect(validationModule.courseQuerySchema).toBeDefined()
     expect(validationModule.listQuestionsQuerySchema).toBeDefined()
@@ -63,7 +57,6 @@ describe("@gibiverse/shared subpath exports", () => {
     const utilsModule = await import("@gibiverse/shared/utils")
     expect(utilsModule).toBeTruthy()
     expect(utilsModule.formatAcademicPeriod).toBeTypeOf("function")
-    expect(utilsModule.calculateVoteTransition).toBeTypeOf("function")
     expect(utilsModule.formatBytes).toBeTypeOf("function")
 
     expect(utilsModule.formatAcademicPeriod("2026/2027 semester 1")).toBe(
@@ -72,10 +65,5 @@ describe("@gibiverse/shared subpath exports", () => {
     expect(utilsModule.formatAcademicPeriod("2026/2027 summer")).toBe(
       "2026/2027 Summer"
     )
-
-    expect(utilsModule.calculateVoteTransition(null, 1)).toEqual({
-      nextVote: 1,
-      scoreDelta: 1,
-    })
   })
 })

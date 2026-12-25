@@ -1,3 +1,8 @@
+import { CATALOG_SORT_OPTIONS } from "./pagination"
+
+export const MAX_QUESTION_TITLE_LENGTH = 200
+export const MAX_QA_BODY_LENGTH = 20_000
+
 /**
  * Summary view of a question as returned by the API list endpoint.
  * Contains only the fields needed for catalog/list rendering.
@@ -10,18 +15,13 @@ export type QuestionSummary = {
   courseId: string
   courseCode: string
   courseName: string
-  studentId: string
+  studentId: string | null
   studentName: string
-  voteScore: number
   answerCount: number
-  studentVote: number | null
+  attachmentCount: number
 }
 
 /**
- * Question sorting options supported by Gibiverse.
+ * Question sorting options supported by Gibiverse (ADR 0011).
  */
-export const QUESTION_SORT_OPTIONS = [
-  "newest",
-  "most_voted",
-  "unanswered",
-] as const
+export const QUESTION_SORT_OPTIONS = CATALOG_SORT_OPTIONS
