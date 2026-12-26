@@ -1,45 +1,41 @@
 ## Agent skills
 
-### Application Building Context
+Start with only the docs needed for your task. Don't load every doc upfront.
 
-Read the following files in order before implementing
-or making any architectural decision:
+### Task-to-Doc Router
 
-1. `docs/project-overview.md` — product definition,
-   goals, features, and scope
-2. `docs/architecture.md` — system structure,
-   boundaries, storage model, and invariants
-3. `docs/ui-context.md` — theme, colors, typography,
-   and component conventions
-4. `docs/code-standards.md` — implementation rules
-   and conventions
-5. `docs/ai-workflow-rules.md` — development workflow,
-   scoping rules, and delivery approach
+| Task area                                                        | Read these first                                                      |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Any task** (scoping, when to split/stop, verification)         | [docs/ai-workflow-rules.md](docs/ai-workflow-rules.md)                |
+| **Product scope, user flows, or out-of-scope check**             | [docs/project-overview.md](docs/project-overview.md)                  |
+| **Non-technical / high-level overview**                          | [docs/how-it-works.md](docs/how-it-works.md)                          |
+| **System boundaries, DB/storage, auth, API surface, invariants** | [docs/architecture.md](docs/architecture.md)                          |
+| **Why a past decision was made**                                 | [docs/adr/README.md](docs/adr/README.md) (then only the relevant ADR) |
+| **Local env, Docker, Mailpit, testing commands**                 | [docs/development.md](docs/development.md)                            |
+| **Coding conventions (TS, API, frontend, testing)**              | [docs/code-standards.md](docs/code-standards.md)                      |
+| **UI tokens, layout patterns, components**                       | [docs/ui-context.md](docs/ui-context.md)                              |
+| **Canonical domain terms**                                       | [GLOSSARY.md](GLOSSARY.md)                                            |
 
-If implementation changes the architecture, scope, or
-standards documented in the context files, update the
-relevant file before continuing.
-
+If your change alters architecture, scope, vocabulary, or standards, update the single canonical doc in the same task and run `pnpm check-docs` + `pnpm check-glossary`.
 
 ### Issue tracker
 
-GitHub Issues on `segni-gutema/gibiverse` (via `gh`). See `docs/agents/issue-tracker.md`.
+GitHub Issues on `segni-gutema/gibiverse` (via `gh`). See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
 ### Triage labels
 
-Default roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Default roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md` and `docs/architecture.md` for the request lifecycle and vertical-slice guide.
+Single-context: root [GLOSSARY.md](GLOSSARY.md) + [docs/adr/README.md](docs/adr/README.md). See [docs/agents/domain.md](docs/agents/domain.md).
 
-### Coding standards
+### Non-negotiable reminders
 
-Base UI (`render` prop, not Radix `asChild`), Vitest/Playwright testing, `gh`/git sandbox boundaries, and async waiting rules: see `docs/code-standards.md`.
-
-### UI visual verification
-
-Verify rendered UI and prototype views in a headless browser via `browser_eval` (`next-devtools` MCP) before requesting human review. See `.agents/skills/prototype/UI.md` for UI prototypes.
+- Base UI `render` prop + `nativeButton={false}` on non-buttons — never Radix `asChild`.
+- Vitest + MSW + Playwright — never Jest.
+- All contracts live in `@gibiverse/shared`; never duplicate Zod schemas.
+- Verify UI changes visually in a headless browser via `browser_eval` (`next-devtools` MCP) before requesting human review (see `.agents/skills/prototype/UI.md` for prototypes).
 
 <!-- BEGIN:turborepo-agent-rules -->
 

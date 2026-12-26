@@ -5,14 +5,14 @@ Follow these rules on every task in this repository. They are commands, not sugg
 ## 1. Overall Approach
 
 1. Build **spec-driven and incrementally** along vertical slices (`packages/shared` -> `apps/api/src/db` -> `apps/api/src/modules` & `routes` -> `apps/web`).
-2. Read [project-overview.md](file:///home/segni/gibiverse/docs/project-overview.md), [architecture.md](file:///home/segni/gibiverse/docs/architecture.md), [GLOSSARY.md](file:///home/segni/gibiverse/GLOSSARY.md), and [code-standards.md](file:///home/segni/gibiverse/docs/code-standards.md) before writing code.
+2. Read only the docs relevant to your task using the router in [AGENTS.md](../AGENTS.md) before writing code.
 3. Ground every change in the existing codebase. Inspect the target files before proposing or applying edits.
 
 ## 2. Scoping Rules
 
 1. **Work on one feature unit at a time.** Never combine unrelated features, refactors, or cleanup into the same task.
 2. **Do not make speculative changes.** Implement only what the current task or spec explicitly requires. Do not add "helpful" extra endpoints, form fields, config flags, abstractions, or future-proofing hooks.
-3. **Respect the Out of Scope list.** Never implement or scaffold anything listed under **Out of Scope** in [project-overview.md](file:///home/segni/gibiverse/docs/project-overview.md) unless the user explicitly approves a scope change first.
+3. **Respect the Out of Scope list.** Never implement or scaffold anything listed under **Out of Scope** in [project-overview.md](project-overview.md) unless the user explicitly approves a scope change first.
 4. **Do not install new dependencies without approval.** Use existing workspace packages (`@gibiverse/shared`, `@gibiverse/api-client`, `@gibiverse/ui`, `@gibiverse/vitest-config`) and approved stack libraries. Never install Radix UI or Jest.
 5. **Keep refactors local.** Do not reorganize unrelated folders, rename existing symbols across unrelated modules, or rewrite working code outside the active unit.
 
@@ -31,7 +31,7 @@ When splitting, complete and verify **Step 1** end-to-end (including tests) befo
 
 When a requirement is undefined, ambiguous, or contradicts existing docs or code, follow this exact sequence:
 
-1. **Check canonical docs first:** Look in [project-overview.md](file:///home/segni/gibiverse/docs/project-overview.md), [architecture.md](file:///home/segni/gibiverse/docs/architecture.md), [GLOSSARY.md](file:///home/segni/gibiverse/GLOSSARY.md), and `docs/adr/*.md` to see if the decision is already recorded.
+1. **Check canonical docs first:** Look in [project-overview.md](project-overview.md), [architecture.md](architecture.md), [GLOSSARY.md](../GLOSSARY.md), and [docs/adr/README.md](adr/README.md) to see if the decision is already recorded.
 2. **Check existing implementation:** Inspect the closest existing route, module, schema, and page to see the established pattern.
 3. **If still undefined or contradictory, STOP.** Do not guess, invent defaults, or pick a silent fallback for product behavior, validation rules, error codes, or UI layout.
 4. **Ask the user directly:** State the exact gap you found, cite the conflicting files if any, and present 2–3 concrete options with a clear recommendation. Wait for the user's answer before writing code.
@@ -43,7 +43,7 @@ Never edit, delete, or overwrite the following without explicit user instruction
 - `packages/ui/src/components/*` and `packages/ui/src/styles/globals.css` (generated/shared shadcn + Base UI primitives and theme tokens)
 - Already-committed SQL migrations in `apps/api/src/db/` (create a new migration instead of editing history)
 - Managed agent blocks in `AGENTS.md` (`nextjs-agent-rules`, `turborepo-agent-rules`, `hono-agent-rules`, `database-and-migration-agent-rules`)
-- Accepted historical ADRs in `docs/adr/0001-*.md` through `docs/adr/0007-*.md` (supersede with a new ADR instead of rewriting history)
+- Accepted historical ADRs in [docs/adr/](adr/README.md) (`0001`–`0016`; supersede with a new ADR instead of rewriting history)
 - `packages/eslint-config/*`, `packages/typescript-config/*`, and `tsconfig.json` compiler strictness settings
 - `apps/web/components.json` and `scripts/check-glossary.ts`
 
@@ -51,17 +51,17 @@ Never edit, delete, or overwrite the following without explicit user instruction
 
 Update documentation **in the same unit** whenever code changes cross these boundaries — never leave docs stale:
 
-1. **Product scope, user flows, or feature boundaries change:** Update [project-overview.md](file:///home/segni/gibiverse/docs/project-overview.md).
-2. **Stack, folder ownership, storage, auth, or invariants change:** Update [architecture.md](file:///home/segni/gibiverse/docs/architecture.md).
-3. **New domain noun or renamed concept is introduced:** Update [GLOSSARY.md](file:///home/segni/gibiverse/GLOSSARY.md) and run `pnpm check-glossary`.
-4. **Significant architectural or product trade-off is made:** Add a new numbered record in `docs/adr/NNNN-<short-title>.md` using `Context`, `Decision`, and `Consequences`.
+1. **Product scope, user flows, or feature boundaries change:** Update [project-overview.md](project-overview.md).
+2. **Stack, folder ownership, storage, auth, or invariants change:** Update [architecture.md](architecture.md).
+3. **New domain noun or renamed concept is introduced:** Update [GLOSSARY.md](../GLOSSARY.md) and run `pnpm check-glossary`.
+4. **Significant architectural or product trade-off is made:** Add a new numbered record in `docs/adr/NNNN-<short-title>.md` using `Context`, `Decision`, and `Consequences`, and add it to [docs/adr/README.md](adr/README.md).
 5. **Schema change is finalized for commit:** Inspect and display the generated SQL migration from `pnpm --filter @gibiverse/api db:generate` before running or committing it.
 
 ## 7. Verification Checklist Before Moving to the Next Unit
 
 Do not mark a unit done or start the next unit until **every** applicable check below passes after your final edit:
 
-- [ ] **Contracts & Glossary:** All new schemas/types live in `@gibiverse/shared` and `pnpm check-glossary` passes with zero violations.
+- [ ] **Contracts, Glossary & Docs:** All new schemas/types live in `@gibiverse/shared`, `pnpm check-glossary` passes, and `pnpm check-docs` passes with zero violations.
 - [ ] **Lint, Types & Formatting:** `pnpm turbo lint typecheck format:check` passes with zero errors.
 - [ ] **Tests:** Relevant Vitest and Playwright suites pass (`pnpm test`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:e2e`, `pnpm test:coverage`, or package-scoped `pnpm --filter <pkg> test`) with zero skipped or relaxed assertions.
 - [ ] **UI Visual Check (if UI changed):** Rendered views verified in a headless browser via `browser_eval` (`next-devtools` MCP) with zero console/layout errors.

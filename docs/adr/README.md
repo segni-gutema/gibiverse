@@ -1,0 +1,24 @@
+# Architecture Decision Records
+
+Short records capturing decisions that are hard to reverse, surprising without context, or the result of real trade-offs. Accepted records are immutable history — when a decision changes, add a new ADR that supersedes it rather than rewriting the old one.
+
+| ADR                                                             | Date       | Status                                              | Plain-English Summary                                                                                          |
+| --------------------------------------------------------------- | ---------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [0001](0001-single-origin-auth-proxy.md)                        | 2026-11-09 | Accepted                                            | Proxy `/api/*` through Next.js so auth cookies work on one origin without CORS.                                |
+| [0002](0002-shared-schema-package.md)                           | 2026-11-18 | Accepted                                            | Keep shared domain types, constants, and Zod schemas in `@gibiverse/shared`.                                   |
+| [0003](0003-typed-api-client.md)                                | 2026-11-18 | Accepted                                            | Use Hono's typed `hc` RPC client (`@gibiverse/api-client`) with no codegen.                                    |
+| [0004](0004-concurrent-vote-serialization.md)                   | 2026-11-18 | Superseded by [0009](0009-remove-qa-vote-for-v2.md) | Database-serialized Q&A voting with toggle semantics (not active while voting is deferred).                    |
+| [0005](0005-university-course-selection-and-academic-period.md) | 2026-11-21 | Accepted                                            | Direct University → Course pickers on creation forms, no material description, unified Academic Period string. |
+| [0006](0006-department-browsing-in-course-directory.md)         | 2026-11-24 | Accepted                                            | Show Department filters in the Course Directory and provide a Course Details Hub.                              |
+| [0007](0007-domain-modules-and-composition-root.md)             | 2026-11-27 | Accepted                                            | Separate thin Hono routes from testable domain modules wired in `apps/api/src/app.ts`.                         |
+| [0008](0008-vitest-and-playwright-testing.md)                   | 2026-12-12 | Accepted                                            | Standardize on Vitest, MSW, Playwright, and Docker Compose PostgreSQL for testing.                             |
+| [0009](0009-remove-qa-vote-for-v2.md)                           | 2026-12-21 | Accepted                                            | Remove Q&A voting and social metrics for the current release (supersedes ADR 0004).                            |
+| [0010](0010-user-role-split-and-anonymize-on-delete.md)         | 2026-12-21 | Accepted                                            | Split `User`/`Account`/`Student` concepts and preserve contributions as `"Deleted User"` on account deletion.  |
+| [0011](0011-postgres-fts-trigram-and-hybrid-pagination.md)      | 2026-12-21 | Accepted                                            | PostgreSQL full-text search with `pg_trgm` title/code fallback and hybrid keyset/offset pagination.            |
+| [0012](0012-zero-payment-hosting-and-presigned-storage.md)      | 2026-12-21 | Accepted                                            | Zero-payment hosting stack and direct-to-storage presigned upload-intent flow.                                 |
+| [0013](0013-email-provider-and-auth-hardening.md)               | 2026-12-21 | Accepted                                            | Pluggable `EmailProvider`, required email verification, password reset, and startup env validation.            |
+| [0014](0014-course-material-formats-and-preview-security.md)    | 2026-12-21 | Accepted                                            | Restrict Course Materials to PDF/DOCX/PPTX with magic-byte checks and safe inline previews.                    |
+| [0015](0015-author-only-editing-and-hard-deletion.md)           | 2026-12-21 | Accepted                                            | Author-only editing, DB-first hard deletion with best-effort file cleanup, and explicit `editedAt`.            |
+| [0016](0016-markdown-latex-and-image-attachments.md)            | 2026-12-21 | Accepted                                            | Sanitized Markdown + LaTeX rendering in Server Components and image-only Q&A Attachments.                      |
+
+For the non-technical story of how the app works today, see [How Gibiverse Works](../how-it-works.md).

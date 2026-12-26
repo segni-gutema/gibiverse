@@ -1,6 +1,6 @@
 # Code Standards
 
-Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///home/segni/gibiverse/docs/ui-context.md) for visual tokens.
+Implementation rules and conventions for Gibiverse. See [ui-context.md](ui-context.md) for visual tokens.
 
 ## 1. Formatting & Linting
 
@@ -20,19 +20,19 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 
 ## 3. File & Folder Organization
 
-| Workspace / Path                         | Naming & Responsibility                                                                                                                                                 |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/src/types/`             | Pure TypeScript domain types and constants (kebab-case filenames: `course-material.ts`, `qa.ts`, `attachment.ts`, academic/query envelopes). Re-export from `index.ts`. |
-| `packages/shared/src/validation/`        | Zod schemas shared between Hono validators and web forms (including scoped `COURSE_MATERIAL_ALLOWED_EXTENSIONS` / `COURSE_MATERIAL_MIME_BY_EXT` and Attachment limits). |
-| `apps/api/src/routes/`                   | Thin Hono route factories (`createQuestionRoutes`, `createCourseMaterialRoutes`, etc.).                                                                                 |
+| Workspace / Path                         | Naming & Responsibility                                                                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/shared/src/types/`             | Pure TypeScript domain types and constants (kebab-case filenames: `course-material.ts`, `qa.ts`, `attachment.ts`, academic/query envelopes). Re-export from `index.ts`.                          |
+| `packages/shared/src/validation/`        | Zod schemas shared between Hono validators and web forms (including scoped `COURSE_MATERIAL_ALLOWED_EXTENSIONS` / `COURSE_MATERIAL_MIME_BY_EXT` and Attachment limits).                          |
+| `apps/api/src/routes/`                   | Thin Hono route factories (`createQuestionRoutes`, `createCourseMaterialRoutes`, etc.).                                                                                                          |
 | `apps/api/src/modules/<domain>/index.ts` | Domain module factories (`createAcademic`, `createAccount`, `createCourseMaterials`, `createDashboard`, `createQa`, `createOverview`, `createSearch`) owning business logic and Drizzle queries. |
-| `apps/api/src/db/schema/`                | Drizzle `pgTable` definitions (`auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `qa-attachment.ts`).                                                      |
-| `apps/api/src/storage/`                  | `StorageProvider` contract, S3-compatible adapter, and HMAC-signed `LocalStorage` provider.                                                                             |
-| `apps/api/src/email/`                    | `EmailProvider` contract and adapters (`brevo`, `resend`, `smtp`, `console`, `sink`).                                                                                   |
-| `apps/api/src/lib/`                      | Shared API helpers (`result.ts`, `validation.ts`, `auth.ts`, `env.ts`, `json.ts`, `sql.ts`).                                                                            |
-| `apps/web/app/`                          | App Router pages (`page.tsx`), feature-local client shells (`*-client.tsx`), and pure view-model helpers (`presentation.ts`).                                           |
-| `apps/web/components/`                   | Reusable feature UI components (kebab-case filenames), including picker wrappers (`UniversityCombobox`, `DepartmentCombobox`, `CourseCombobox`) and `MarkdownComposer`. |
-| `packages/ui/src/components/`            | Shared Base UI primitives (`@gibiverse/ui/components/*`), including `combobox.tsx` wrapping `@base-ui/react/combobox`.                                                  |
+| `apps/api/src/db/schema/`                | Drizzle `pgTable` definitions (`auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `qa-attachment.ts`).                                                                               |
+| `apps/api/src/storage/`                  | `StorageProvider` contract, S3-compatible adapter, and HMAC-signed `LocalStorage` provider.                                                                                                      |
+| `apps/api/src/email/`                    | `EmailProvider` contract and adapters (`brevo`, `resend`, `smtp`, `console`, `sink`).                                                                                                            |
+| `apps/api/src/lib/`                      | Shared API helpers (`result.ts`, `validation.ts`, `auth.ts`, `env.ts`, `json.ts`, `sql.ts`).                                                                                                     |
+| `apps/web/app/`                          | App Router pages (`page.tsx`), feature-local client shells (`*-client.tsx`), and pure view-model helpers (`presentation.ts`).                                                                    |
+| `apps/web/components/`                   | Reusable feature UI components (kebab-case filenames), including picker wrappers (`UniversityCombobox`, `DepartmentCombobox`, `CourseCombobox`) and `MarkdownComposer`.                          |
+| `packages/ui/src/components/`            | Shared Base UI primitives (`@gibiverse/ui/components/*`), including `combobox.tsx` wrapping `@base-ui/react/combobox`.                                                                           |
 
 ## 4. API Route & Domain Module Patterns
 
@@ -68,7 +68,7 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 - **Auth UX & routes (`apps/web/proxy.ts`):** Protect `/course-materials/upload`, `/questions/ask`, `/dashboard`, and `/dashboard/account` (redirect to `/sign-in?callbackUrl=...`); keep `/forgot-password` and `/reset-password` public. `/sign-up` shows the check-email state + 60-second resend cooldown; `/sign-in` links forgot-password and handles `403 EMAIL_NOT_VERIFIED` with resend; `/forgot-password` shows a generic confirmation; `/reset-password` handles `?token=` and `?error=INVALID_TOKEN`.
 - **Edit/delete & preview UI (ADR 0014, ADR 0015):** Use `Dialog` forms for Course Material/Question edits (Answer inline on `/questions/[id]`, `Dialog` from `/dashboard`) and destructive confirmation `Dialog`s for deletes (never `window.confirm`); warn when deleting an Accepted Answer; disable Question delete with `"Cannot delete a question that has answers"` when `answerCount > 0`. Preview PDFs with `react-pdf` (`enableXfa: false`, local worker — `pdfjs-dist` v6 removed `isEvalSupported`), DOCX with `mammoth` + `DOMPurify` (10 MB auto-preview guard, "Preview anyway"), and refresh an expired `preview-url` once before showing the error + Download fallback.
 - **Pure presentation helpers:** Keep formatting, label mapping, and view-model transforms in `presentation.ts` files alongside routes so they are unit-testable without React/DOM.
-- **Styling:** Use Tailwind utility classes with semantic tokens from [ui-context.md](file:///home/segni/gibiverse/docs/ui-context.md) and combine conditional classes with `cn(...)`. Never hardcode hex colors. Follow the v2 inline picker, Attachment gallery, and Dashboard patterns locked in [ui-context.md](file:///home/segni/gibiverse/docs/ui-context.md).
+- **Styling:** Use Tailwind utility classes with semantic tokens from [ui-context.md](ui-context.md) and combine conditional classes with `cn(...)`. Never hardcode hex colors. Follow the inline picker, Attachment gallery, and Dashboard patterns locked in [ui-context.md](ui-context.md).
 
 ## 6. Testing Standards
 
@@ -100,5 +100,5 @@ Implementation rules and conventions for Gibiverse. See [ui-context.md](file:///
 
 ## 8. Domain Vocabulary
 
-- Use canonical terms from [GLOSSARY.md](file:///home/segni/gibiverse/GLOSSARY.md) (`University`, `Department`, `Course`, `Course Material`, `Course Material Type`, `Academic Period`, `User`, `Account`, `Student`, `Attachment`, `Q&A`, `Question`, `Answer`, `Accepted Answer`; `Profile` and `Vote` are deferred out of v2) in code, types, and UI copy.
+- Use canonical terms from [GLOSSARY.md](../GLOSSARY.md) (`University`, `Department`, `Course`, `Course Material`, `Course Material Type`, `Academic Period`, `User`, `Account`, `Student`, `Attachment`, `Q&A`, `Question`, `Answer`, `Accepted Answer`; `Profile` and `Vote` are deferred) in code, types, and UI copy.
 - Verify with `pnpm check-glossary` (also enforced by pre-commit hook). `account(s)` and `profile(s)` were removed from `scripts/check-glossary.ts` `domainRules` in v2 (ADR 0010); `member(s)` remains avoided.

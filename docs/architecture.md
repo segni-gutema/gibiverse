@@ -28,7 +28,7 @@ Gibiverse is a TypeScript monorepo with a Next.js frontend (`@gibiverse/web`), a
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web/`                | Next.js App Router pages, client components, `proxy.ts` route redirects, `next.config.ts` `/api/*` rewrite + `proxyTimeout`, `getServerClient()` cookie forwarding, direct browser uploads to presigned URLs, and presigned file reads/previews. | Direct database access (`drizzle-orm`), direct filesystem storage writes, hardcoded storage credentials, or duplicate Zod schemas. |
 | `apps/api/src/routes/`     | Thin Hono route handlers, `@hono/zod-validator` input parsing, auth middleware attachment, and HTTP status mapping (including `302` download redirects, `204` deletes, `409` conflicts).                                                         | Raw SQL/Drizzle queries or business rules (delegated to `src/modules/`).                                                           |
-| `apps/api/src/modules/`    | Domain factories (`academic`, `course-materials`, `qa`, `overview`, `search`) containing business rules, transactions, and Drizzle queries.                                                                                                      | Hono `Context` objects or HTTP request/response formatting.                                                                        |
+| `apps/api/src/modules/`    | Domain factories (`academic`, `account`, `course-materials`, `dashboard`, `overview`, `qa`, `search`) containing business rules, transactions, and Drizzle queries.                                                                              | Hono `Context` objects or HTTP request/response formatting.                                                                        |
 | `apps/api/src/db/`         | Drizzle client (`index.ts`, `pg.Pool` settings + error handler), PostgreSQL table schemas (`schema/`: `auth.ts`, `academic.ts`, `course-material.ts`, `question.ts`, `qa-attachment.ts`), and seed script (`seed.ts`).                           | HTTP routing or UI presentation logic.                                                                                             |
 | `apps/api/src/storage/`    | `StorageProvider` interface, S3-compatible private-bucket adapter, and HMAC-signed `LocalStorage` dev/E2E provider.                                                                                                                              | Database queries or request validation.                                                                                            |
 | `apps/api/src/email/`      | `EmailProvider` interface and adapters (`brevo`, `resend`, `smtp`, `console`, `sink`) plus non-blocking send dispatch.                                                                                                                           | Auth policy or business rules.                                                                                                     |
@@ -38,7 +38,27 @@ Gibiverse is a TypeScript monorepo with a Next.js frontend (`@gibiverse/web`), a
 | `packages/ui/`             | Reusable Base UI primitives (`@base-ui/react`, including `Combobox`), `globals.css` theme tokens, and `cn` utilities.                                                                                                                            | App-specific API calls or Next.js App Router pages.                                                                                |
 | `packages/vitest-config/`  | Shared Vitest base and React/jsdom configurations (`@gibiverse/vitest-config`).                                                                                                                                                                  | App-specific test suites or MSW handlers.                                                                                          |
 | `scripts/`                 | Repository maintenance checks such as `check-glossary.ts`.                                                                                                                                                                                       | Runtime application code.                                                                                                          |
-| `docs/`                    | Living architecture docs (`architecture.md`), product scope (`project-overview.md`), UI context (`ui-context.md`), agent guides (`docs/agents/`), and historical ADRs (`docs/adr/`).                                                             | Runtime configuration.                                                                                                             |
+| `docs/`                    | Living docs (`how-it-works.md`, `development.md`, `architecture.md`, `project-overview.md`, `ui-context.md`, `code-standards.md`, `ai-workflow-rules.md`), agent guides (`docs/agents/`), and ADRs (`docs/adr/`).                                | Runtime configuration.                                                                                                             |
+
+## Data Model Overview
+
+```mermaid
+erDiagram
+    University ||--o{ Department : has
+    University ||--o{ Course : offers
+    Department ||--o{ Course : groups
+    User ||--o{ CourseMaterial : uploads
+    User ||--o{ Question : asks
+    User ||--o{ Answer : writes
+    Course ||--o{ CourseMaterial : contains
+    Course ||--o{ Question : contains
+    Question ||--o{ Answer : has
+    Question o|--o| Answer : accepted_answer
+    Question ||--o{ QaAttachment : has
+    Answer ||--o{ QaAttachment : has
+```
+
+_`user_id` on `CourseMaterial`, `Question`, and `Answer` is nullable (`ON DELETE SET NULL`) so deleting a `User` preserves their contributions as `"Deleted User"`. Each `QaAttachment` belongs to either a `Question` or an `Answer`, enforced by a `CHECK (num_nonnulls(question_id, answer_id) = 1)` constraint._
 
 ## Storage Model
 
@@ -117,6 +137,16 @@ These rules must never be violated across the codebase:
 - **Auth, account & dashboard:** Better Auth routes at `/api/auth/*` (`request-password-reset`, `reset-password`, verification, `deleteUser`, etc.); `POST /api/account/set-password` (`requireAuth`, passwordless Users only); `/dashboard` and `/dashboard/account` pages protected in `apps/web/proxy.ts`; all dashboard backing endpoints require `requireAuth`. Non-production only: `GET`/`DELETE /api/test-emails`, `/api/test-protected`, `/api/test-public`.
 
 ## End-to-End Request Lifecycle
+
+```mermaid
+flowchart LR
+    Browser["Browser / RSC"] -->|"/api/* rewrite\n(same origin)"| Hono["Hono API\n(apps/api/src/app.ts)"]
+    Hono -->|"requireAuth +\nZod validation"| Modules["Domain Modules\n(apps/api/src/modules/*)"]
+    Modules --> DB["PostgreSQL\n(Drizzle ORM)"]
+    Modules --> Storage["StorageProvider\n(S3 / LocalStorage)"]
+    Modules --> Email["EmailProvider\n(Brevo / Resend / SMTP / Sink)"]
+    Browser -. "Presigned PUT / GET" .-> Storage
+```
 
 1. **Browser & Next.js Proxy (`apps/web`)**:
    - All browser requests hit the single origin (`http://localhost:3000`).

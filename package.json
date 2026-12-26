@@ -12,6 +12,7 @@
     "test:e2e": "turbo test:e2e",
     "test:coverage": "turbo test:coverage",
     "check-glossary": "tsx scripts/check-glossary.ts",
+    "check-docs": "tsx scripts/check-docs.ts",
     "check-glossary:test": "pnpm --filter @gibiverse/shared exec vitest run --root ../.. scripts/check-glossary.test.ts",
     "format": "turbo format",
     "format:check": "turbo format:check",
@@ -34,6 +35,6 @@
     "node": ">=22.12.0"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm turbo lint typecheck format:check && pnpm check-glossary"
+    "pre-commit": "pnpm turbo lint typecheck format:check && pnpm check-glossary && pnpm check-docs"
   }
 }
