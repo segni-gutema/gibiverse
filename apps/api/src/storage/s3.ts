@@ -54,11 +54,19 @@ function formatAmzDate(date: Date): { amzDate: string; dateStamp: string } {
   }
 }
 
+function compareCodePoints(a: string, b: string): number {
+  if (a < b) return -1
+  if (a > b) return 1
+  return 0
+}
+
 function buildCanonicalQuery(params: Array<[string, string]>): string {
   return params
     .map(([k, v]) => [encodeRfc3986(k), encodeRfc3986(v)] as const)
     .sort((a, b) =>
-      a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])
+      a[0] === b[0]
+        ? compareCodePoints(a[1], b[1])
+        : compareCodePoints(a[0], b[0])
     )
     .map(([k, v]) => `${k}=${v}`)
     .join("&")

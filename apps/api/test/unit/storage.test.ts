@@ -202,5 +202,16 @@ describe("S3Storage", () => {
     expect(
       downloadParsed.searchParams.get("response-content-disposition")
     ).toBe('inline; filename="My \\"Notes\\".pdf"')
+    // AWS SigV4 requires ASCII/code-point sorting (uppercase "X" before lowercase "r")
+    const paramKeys = Array.from(downloadParsed.searchParams.keys())
+    expect(paramKeys).toEqual([
+      "X-Amz-Algorithm",
+      "X-Amz-Credential",
+      "X-Amz-Date",
+      "X-Amz-Expires",
+      "X-Amz-SignedHeaders",
+      "response-content-disposition",
+      "X-Amz-Signature",
+    ])
   })
 })
