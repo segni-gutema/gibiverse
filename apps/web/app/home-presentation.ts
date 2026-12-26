@@ -38,7 +38,7 @@ export function getOverviewEmptyState(stats: PlatformStats): {
 
   return {
     hasActivity: true,
-    title: "Academic Course Material Sharing &amp; Course Q&amp;A",
+    title: "Academic Course Material Sharing & Course Q&A",
     description:
       "Explore academic course materials, course questions, and peer answers across your university.",
   }
